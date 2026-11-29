@@ -3,6 +3,7 @@ import { createPublicService } from './public-service';
 import { parseVerifyToken } from './verify-token';
 import { pcId, STATUS_LABELS, STATUS_TONES } from '../shared/registry-format';
 import { StatusChip } from '../shared/StatusChip';
+import { Icon, Notice, PrimaryButton } from '../shared/warmcare';
 
 export function VerifyPage() {
   const service = useMemo(() => {
@@ -48,15 +49,25 @@ export function VerifyPage() {
   }, []);
 
   return (
-    <div className="mx-auto w-full max-w-2xl">
-      <h1 className="text-[32px] font-medium leading-tight">ตรวจสถานะบัตรทะเบียนสัตว์</h1>
-      <p className="mt-3 max-w-[65ch] text-muted">
-        สแกน QR บนบัตรหรือกรอกรหัสทะเบียน ระบบอ่านสถานะล่าสุดจากทะเบียนบน Ethereum Sepolia โดยตรง
-        ไม่ต้องมี Wallet และไม่แสดงข้อมูลส่วนตัวของผู้ถือทะเบียน
-      </p>
+    <div className="mx-auto w-full max-w-2xl py-2">
+      {/* หัวหน้า — ผิวเดียวกับหัวหน้าของ admin */}
+      <div className="pc-card p-6">
+        <div className="flex items-start gap-4">
+          <span aria-hidden="true" className="pc-mark">
+            <Icon name="search" />
+          </span>
+          <div className="min-w-0">
+            <h1 className="!text-[27px]">ตรวจสถานะบัตรทะเบียนสัตว์</h1>
+            <p className="mt-1.5 max-w-[65ch] text-[13px] text-ink">
+              สแกน QR บนบัตรหรือกรอกรหัสทะเบียน ระบบอ่านสถานะล่าสุดจากทะเบียนบน Ethereum Sepolia โดยตรง
+              ไม่ต้องมี Wallet และไม่แสดงข้อมูลส่วนตัวของผู้ถือทะเบียน
+            </p>
+          </div>
+        </div>
+      </div>
 
       <form
-        className="mt-6 rounded-2xl border border-line bg-surface p-6"
+        className="pc-card mt-6 p-6"
         onSubmit={(e) => {
           e.preventDefault();
           check(input);
@@ -75,56 +86,77 @@ export function VerifyPage() {
             placeholder="PC-0001 หรือ https://…/verify?pet=1&v=2"
             aria-invalid={Boolean(error && !loading)}
           />
-          <button
-            type="submit"
-            className="inline-flex min-h-11 items-center justify-center rounded-[10px] border border-transparent bg-action px-4 py-2.5 text-sm font-medium text-white hover:bg-action-deep"
-            disabled={loading}
-          >
+          <PrimaryButton type="submit" disabled={loading}>
             {loading ? 'กำลังตรวจสอบ…' : 'ตรวจสอบ'}
-          </button>
+          </PrimaryButton>
         </div>
         {error && !loading && (
-          <p role="alert" className="mt-3 rounded-lg border border-[#e7cbc2] bg-[#fdf1ed] px-4 py-3 text-sm text-[#9a4e37]">
+          <Notice tone="negative" role="alert" className="mt-3">
             {error}
-          </p>
+          </Notice>
         )}
+        <p className="pc-notice mt-5">
+          <span>อ่านสถานะโดยตรงจาก Chain · ไม่บันทึกข้อมูลของผู้ตรวจ</span>
+        </p>
       </form>
 
-      {result && (
-        <section className="mt-6 rounded-2xl border border-line bg-surface p-6" aria-live="polite">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-semibold">
-              ทะเบียน {pcId(result.petId)}
-            </h2>
-            <StatusChip label={result.card.label} tone={result.card.tone} />
+      {loading && (
+        <div className="pc-card mt-6 p-6" role="status" aria-live="polite">
+          <span className="sr-only">กำลังตรวจสอบทะเบียน…</span>
+          <div className="flex items-center gap-4">
+            <span className="pc-skeleton h-14 w-14 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1" aria-hidden="true">
+              <span className="pc-skeleton-line mb-3 block w-1/2" />
+              <span className="pc-skeleton-line block w-1/3" />
+            </span>
           </div>
-          <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-            <div>
-              <dt className="text-xs text-muted">รุ่นบัตร</dt>
-              <dd className="tabular-nums">{result.card.version > 0 ? `รุ่นที่ ${result.card.version}` : 'ยังไม่มีบัตร'}</dd>
+          <span className="pc-skeleton mt-5 block h-20" aria-hidden="true" />
+        </div>
+      )}
+
+      {result && (
+        <section className="pc-card mt-6" aria-live="polite" aria-label={`ผลตรวจทะเบียน ${pcId(result.petId)}`}>
+          {/* หัวบัตร — รูปทรงเดียวกับ pc-registry-header ของ admin */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-6 pb-4">
+            <span aria-hidden="true" className="pc-mark">
+              <Icon name="paw" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h2 className="!my-0 !text-[27px] !font-semibold">{pcId(result.petId)}</h2>
+                <span className="text-xs text-muted">ทะเบียนสัตว์เลี้ยงบน Sepolia</span>
+              </div>
+              <p className="mt-1 text-sm text-muted">
+                {result.card.version > 0 ? `บัตรดิจิทัลรุ่นที่ ${result.card.version}` : 'ยังไม่ออกบัตรดิจิทัล'}
+              </p>
             </div>
+            <span className="ml-auto">
+              <StatusChip label={result.card.label} tone={result.card.tone} />
+            </span>
+          </div>
+          <dl className="grid gap-x-6 gap-y-4 border-t border-line px-6 py-5 sm:grid-cols-2">
             {result.registration && (
               <div>
-                <dt className="text-xs text-muted">สถานะทะเบียน</dt>
+                <dt className="mb-1 text-xs text-muted">สถานะทะเบียน</dt>
                 <dd><StatusChip label={STATUS_LABELS[result.registration] || result.registration} tone={STATUS_TONES[result.registration]} /></dd>
               </div>
             )}
             {result.lost && (
               <div>
-                <dt className="text-xs text-muted">สถานะสัตว์</dt>
+                <dt className="mb-1 text-xs text-muted">สถานะสัตว์</dt>
                 <dd><StatusChip label={STATUS_LABELS[result.lost] || result.lost} tone={STATUS_TONES[result.lost]} /></dd>
               </div>
             )}
             {result.identity && (
               <div>
-                <dt className="text-xs text-muted">การยืนยันตัวสัตว์</dt>
+                <dt className="mb-1 text-xs text-muted">การยืนยันตัวสัตว์</dt>
                 <dd><StatusChip label={STATUS_LABELS[result.identity] || result.identity} tone={STATUS_TONES[result.identity]} /></dd>
               </div>
             )}
           </dl>
-          <p className="mt-5 border-t border-line pt-4 text-sm text-muted">
+          <p className="border-t border-line px-6 py-4 text-xs leading-6 text-muted">
             QR ที่คัดลอกได้ไม่ใช่หลักฐานว่าตัวสัตว์ตรงกับทะเบียน เมื่อจำเป็นต้องอ่านไมโครชิปจากตัวสัตว์
-            โดยสัตวแพทย์ที่ผ่านการรับรอง
+            โดยสัตวแพทย์ที่ผ่านการรับรอง บัตรของ PetChain ไม่ใช่เอกสารกรรมสิทธิ์ตามกฎหมาย
           </p>
         </section>
       )}

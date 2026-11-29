@@ -4,6 +4,7 @@ import { createDemoService } from './demo';
 import { createLiveService } from './live';
 import { watchWallet, mapWalletError, SEPOLIA_CHAIN_ID } from '../shared/wallet';
 import { ConfirmDialog, TxBanner } from './TxFlow';
+import { Icon, LoadingBlock, Notice, PrimaryButton } from '../shared/warmcare';
 
 const emptyData = { pets: [], incoming: [], disputes: [] };
 const tabs = [
@@ -113,53 +114,68 @@ export function OwnerApp() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[32px] font-medium leading-tight">ทะเบียนของฉัน</h1>
-          <p className="mt-2 max-w-[65ch] text-muted">
-            จัดการทะเบียนสัตว์เลี้ยงที่คุณถืออยู่บน Ethereum Sepolia
-            การเปลี่ยนสถานะทุกครั้งต้องลงนามด้วย Wallet ของคุณเอง
-          </p>
-        </div>
-        {session ? (
-          <div className="text-right text-xs text-muted">
-            <span className="block">Wallet เชื่อมต่อแล้ว</span>
-            <code className="mt-1 block text-ink">{session.account}</code>
+    <div className="py-8">
+      {/* หัวหน้า — ผิวเดียวกับ pc-page-context / pc-page-title ของ admin */}
+      <div className="pc-card p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-4">
+            <span aria-hidden="true" className="pc-mark">
+              <Icon name="paw" />
+            </span>
+            <div className="min-w-0">
+              <h1 className="!text-[27px]">ทะเบียนของฉัน</h1>
+              <p className="mt-1.5 max-w-[65ch] text-[13px] text-ink">
+                จัดการทะเบียนสัตว์เลี้ยงที่คุณถืออยู่บน Ethereum Sepolia
+                การเปลี่ยนสถานะทุกครั้งต้องลงนามด้วย Wallet ของคุณเอง
+              </p>
+            </div>
           </div>
+          {session ? (
+            <div className="min-w-0 text-right text-xs text-muted">
+              <span className="block">Wallet เชื่อมต่อแล้ว</span>
+              <code className="mt-1 block text-ink">{session.account}</code>
+            </div>
+          ) : (
+            <PrimaryButton onClick={connect} disabled={busy}>
+              <Icon name="shield" className="h-4 w-4" />
+              เชื่อม Wallet
+            </PrimaryButton>
+          )}
+        </div>
+
+        {service.demo ? (
+          <p className="pc-notice mt-5">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <strong className="flex items-center gap-2 font-medium text-ink">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#9c742b]" />
+                โหมดสาธิต
+              </strong>
+              <span>ข้อมูลจำลองอยู่ใน memory ไม่ใช่ธุรกรรมจริงและไม่มีลิงก์ Etherscan</span>
+            </span>
+            <a className="underline" href="/owner">กลับไปโหมดเชื่อมจริง</a>
+          </p>
         ) : (
-          <button
-            className="inline-flex min-h-11 items-center rounded-[10px] border border-transparent bg-action px-4 py-2.5 text-sm font-medium text-white hover:bg-action-deep"
-            onClick={connect}
-            disabled={busy}
-          >
-            เชื่อม Wallet
-          </button>
+          <p className="pc-notice mt-5">
+            <span>Ethereum Sepolia · ต้องมี deployment ของทีมก่อนเชื่อมจริง</span>
+            <a className="underline" href="/owner?demo=1">เปิดโหมดสาธิต</a>
+          </p>
         )}
       </div>
 
-      {service.demo && (
-        <p className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">
-          โหมดสาธิต — ข้อมูลจำลองอยู่ใน memory ไม่ใช่ธุรกรรมจริงและไม่มีลิงก์ Etherscan
-          <a className="ml-2 underline" href="/owner">กลับไปโหมดเชื่อมจริง</a>
-        </p>
-      )}
-      {!service.demo && (
-        <p className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">
-          Ethereum Sepolia · ต้องมี deployment ของทีมก่อนเชื่อมจริง
-          <a className="ml-2 underline" href="/owner?demo=1">เปิดโหมดสาธิต</a>
-        </p>
-      )}
-
-      <nav aria-label="เมนูทะเบียนของฉัน" className="mt-6 flex flex-wrap gap-1 border-b border-line pb-2">
+      <nav
+        aria-label="เมนูทะเบียนของฉัน"
+        className="mt-6 flex flex-wrap gap-1 rounded-[10px] p-1"
+      >
         {tabs.map(([to, label, props]) => (
           <NavLink
             key={to}
             to={to}
             {...props}
             className={({ isActive }) =>
-              `inline-flex min-h-9 items-center rounded-[10px] px-3 text-sm font-medium no-underline transition-colors ${
-                isActive ? 'bg-action text-white hover:bg-action-deep' : 'text-ink hover:bg-[#faf3ea]'
+              `inline-flex min-h-9 items-center rounded-[10px] px-3 text-[13px] font-medium no-underline transition-colors ${
+                isActive
+                  ? 'bg-action font-semibold text-white hover:bg-action-deep'
+                  : 'text-ink hover:bg-[#faf3ea]'
               }`
             }
           >
@@ -169,15 +185,15 @@ export function OwnerApp() {
       </nav>
 
       {error && (
-        <p role="alert" className="mt-4 rounded-xl border border-[#e7cbc2] bg-[#fdf1ed] px-4 py-3 text-sm text-[#9a4e37]">
+        <Notice tone="negative" role="alert" className="mt-4">
           {error}
-        </p>
+        </Notice>
       )}
       <div className="mt-4">
         <TxBanner transaction={transaction} demo={service.demo} />
       </div>
 
-      {loading && <p className="mt-6 text-sm text-muted">กำลังโหลดข้อมูลจาก Chain…</p>}
+      {loading && <LoadingBlock />}
 
       <Outlet
         context={{
