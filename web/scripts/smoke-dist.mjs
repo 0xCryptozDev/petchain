@@ -38,6 +38,17 @@ try {
   check(/Warm Care|fonts\/noto|noto-sans-thai/.test(allJs + allCss) || /\.woff2/.test(allJs + html), 'ฟอนต์ Noto Sans Thai ถูกอ้างถึง');
   // Workspace ต้องอยู่ใน JS chunk (lazy) และ index.html โหลด entry จริง
   check(/Workspace/.test(allJs) && /pc-page-context/.test(allJs), 'โค้ด admin Workspace อยู่ใน JS bundle');
+  // artifact.json ของหน้า /deploy ต้องถูก bundle จริง (bytecode + abi จาก scripts/build-artifact.mjs)
+  const artifact = JSON.parse(readFileSync(join(dist, '..', 'src', 'features', 'deploy', 'artifact.json'), 'utf8'));
+  check(
+    allJs.includes(artifact.bytecode.slice(0, 40)),
+    'bytecode จาก artifact.json (/deploy) อยู่ใน JS bundle',
+  );
+  check(/Deploy ด้วย MetaMask|validate-committee/.test(allJs), 'โค้ดหน้า /deploy อยู่ใน JS bundle');
+  // หน้า /settings + contract-config (ผู้ใช้วาง Contract Address ผ่านหน้าเว็บ) ต้องถูก bundle ด้วย
+  check(/ตั้งค่าระบบ/.test(allJs), 'หน้า /settings (ตั้งค่าระบบ) อยู่ใน JS bundle');
+  check(/petchain\.contractAddress/.test(allJs), 'contract-config (key petchain.contractAddress) อยู่ใน JS bundle');
+  check(/\/settings/.test(allJs), 'route /settings ถูกอ้างถึงใน JS bundle');
   check(/src="\.\//.test(html) || /assets\/index-/.test(html), 'index.html อ้าง entry asset จริง');
 } catch (err) {
   console.error('FAIL  อ่าน dist ไม่ได้ — ต้องรัน `npm run build` ก่อน');

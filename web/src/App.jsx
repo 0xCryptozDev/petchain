@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { Link, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom';
 import { VerifyPage } from './features/public/VerifyPage';
+import { SettingsPage } from './features/shared/SettingsPage';
 import { OwnerApp } from './features/owner/OwnerApp';
 import { Dashboard, DisputesPage, PetDetailPage, RegisterPetPage } from './features/owner/OwnerPages';
 import { Icon } from './features/shared/warmcare';
@@ -8,6 +9,7 @@ import './features/shared/warmcare.css';
 // ภาพ hero ใช้ไฟล์เดียวกับที่ rattanapon ติดตั้งไว้ใน features/admin/assets
 // (ไม่แก้ไขไฟล์ฝั่ง admin — ควรย้ายมาที่ shared/assets เมื่อ consolidate)
 import petsBanner from './features/admin/assets/pets-banner.webp';
+import { WalletConnectCard } from './features/shared/WalletConnectCard';
 
 // Vet/Admin workspace ของ rattanapon — mount ที่ route ของทีมตาม handoff
 // (docs/vet-admin-integration.md) โดยไม่แก้ module boundary เดิม
@@ -15,11 +17,18 @@ const AdminWorkspace = lazy(() =>
   import('./features/admin/Workspace').then((m) => ({ default: m.Workspace })),
 );
 
+// Deploy UI ของ norawat (docs/deploy-ui.md) — lazy เหมือน admin เพราะ artifact.json ใหญ่
+const DeployPage = lazy(() =>
+  import('./features/deploy/DeployPage').then((m) => ({ default: m.DeployPage })),
+);
+
 const navItems = [
   ['/', 'หน้าแรก', true],
   ['/verify', 'ตรวจบัตร', false],
   ['/owner', 'ทะเบียนของฉัน', false],
   ['/admin', 'ศูนย์ตรวจรับรอง', false],
+  ['/deploy', 'Deploy (ผู้ดูแล)', false],
+  ['/settings', 'ตั้งค่าระบบ', false],
 ];
 
 function AppShell() {
@@ -127,7 +136,12 @@ function Home() {
         </div>
       </section>
 
-      <section aria-label="ช่องทางการใช้งาน">
+      {/* เชื่อม wallet — ยืนยันทุกอย่างผ่าน extension MetaMask ไม่มี private key ในระบบ */}
+      <div className="mt-6">
+        <WalletConnectCard />
+      </div>
+
+      <section aria-label="ช่องทางการใช้งาน" className="mt-8">
         <h2 className="text-xl font-semibold">เริ่มใช้งานจากตรงไหนดี</h2>
         <p className="mt-2 text-sm text-muted">
           สามช่องทางหลักของระบบ ใช้ Wallet เดียวกันทั้งหมด และอ่านข้อมูลจากทะเบียนเดียวกันบน Chain
@@ -208,6 +222,7 @@ export default function App() {
       <Route element={<AppShell />}>
         <Route index element={<Home />} />
         <Route path="verify" element={<VerifyPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="owner" element={<OwnerApp />}>
           <Route index element={<Dashboard />} />
           <Route path="register" element={<RegisterPetPage />} />
@@ -215,6 +230,15 @@ export default function App() {
           <Route path="disputes" element={<DisputesPage />} />
         </Route>
         <Route path="*" element={<NotFound />} />
+        {/* Deploy UI — lazy mount, artifact.json อยู่ใน chunk ของตัวเอง */}
+        <Route
+          path="deploy"
+          element={
+            <Suspense fallback={<LoadingScreen />}>
+              <DeployPage />
+            </Suspense>
+          }
+        />
       </Route>
       {/* Vet/Admin workspace เต็มหน้าจอ — มี chrome/sidebar ของตัวเอง */}
       <Route

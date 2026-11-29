@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { createDemoService } from './demo';
 import { createLiveService } from './live';
 import { watchWallet, mapWalletError, SEPOLIA_CHAIN_ID } from '../shared/wallet';
+import { useContractConfig } from '../shared/use-contract-config';
 import { ConfirmDialog, TxBanner } from './TxFlow';
 import { Icon, LoadingBlock, Notice, PrimaryButton } from '../shared/warmcare';
 
@@ -28,6 +29,8 @@ export function OwnerApp() {
   const [confirmation, setConfirmation] = useState(null);
   const [transaction, setTransaction] = useState(null);
   const navigate = useNavigate();
+  // ติดตามค่า Contract Address — ผู้ใช้ตั้งใน /settings แล้วหน้านี้แสดงสถานะใหม่ทันที
+  const contractConfig = useContractConfig();
 
   const resetForWalletChange = useCallback(async () => {
     if (!service.demo) {
@@ -154,6 +157,13 @@ export function OwnerApp() {
             </span>
             <a className="underline" href="/owner">กลับไปโหมดเชื่อมจริง</a>
           </p>
+        ) : contractConfig.source === 'none' ? (
+          <Notice tone="pending" role="status" className="mt-5">
+            ยังไม่ได้ตั้งค่า Contract Address — ไปที่{' '}
+            <Link className="font-medium underline" to="/settings">หน้า "ตั้งค่าระบบ"</Link>{' '}
+            แล้ววาง address จากการ deploy (Remix หรือหน้า Deploy) ก่อนเชื่อม Wallet
+            <a className="ml-2 underline" href="/owner?demo=1">เปิดโหมดสาธิต</a>
+          </Notice>
         ) : (
           <p className="pc-notice mt-5">
             <span>Ethereum Sepolia · ต้องมี deployment ของทีมก่อนเชื่อมจริง</span>

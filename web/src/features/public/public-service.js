@@ -5,6 +5,7 @@
  */
 import { Contract, JsonRpcProvider } from 'ethers';
 import { DEFAULT_SEPOLIA_RPC, SEPOLIA_CHAIN_ID } from '../shared/wallet';
+import { getContractAddress } from '../shared/contract-config';
 import { cardStatusInfo, enumName } from '../shared/registry-format';
 
 // ABI ขั้นต่ำสำหรับผู้ไม่มีสิทธิ์ใด ๆ (Project.md §9: getPet/getCardStatus เป็น Public)
@@ -15,12 +16,20 @@ const PUBLIC_ABI = [
 
 export function createPublicService({
   rpcUrl = import.meta.env.VITE_RPC_URL || DEFAULT_SEPOLIA_RPC,
-  address = import.meta.env.VITE_CONTRACT_ADDRESS,
+  address: addressOverride,
 } = {}) {
-  if (!/^0x[0-9a-fA-F]{40}$/.test(address || ''))
-    throw new Error('ยังไม่ได้ตั้งค่า VITE_CONTRACT_ADDRESS จาก deployment manifest จริง');
+  // address มาจากผู้ใช้ตั้งใน /settings ก่อน แล้ว fallback เป็นค่า env ตอน build (contract-config)
+  const resolved = addressOverride
+    ? { address: addressOverride, source: 'override' }
+    : getContractAddress();
+  if (!resolved.address)
+    throw new Error(
+      'ยังไม่ได้ตั้งค่า Contract Address — กรุณาไปที่หน้า "ตั้งค่าระบบ" (/settings) แล้ววาง address จากการ deploy',
+    );
+  if (!/^0x[0-9a-fA-F]{40}$/.test(resolved.address))
+    throw new Error('Contract Address ไม่ถูกต้อง กรุณาตรวจค่าที่ตั้งในหน้า "ตั้งค่าระบบ" (/settings)');
   const provider = new JsonRpcProvider(rpcUrl, SEPOLIA_CHAIN_ID, { staticNetwork: true });
-  const contract = new Contract(address, PUBLIC_ABI, provider);
+  const contract = new Contract(resolved.address, PUBLIC_ABI, provider);
 
   /**
    * อ่านสถานะขั้นต่ำของทะเบียน — ไม่มีข้อมูลส่วนตัว ไม่เผย wallet เจ้าของ
