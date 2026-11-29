@@ -1,0 +1,133 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPublicService } from './public-service';
+import { parseVerifyToken } from './verify-token';
+import { pcId, STATUS_LABELS, STATUS_TONES } from '../shared/registry-format';
+import { StatusChip } from '../shared/StatusChip';
+
+export function VerifyPage() {
+  const service = useMemo(() => {
+    try {
+      return createPublicService();
+    } catch (e) {
+      return { error: e.message };
+    }
+  }, []);
+  const [input, setInput] = useState(() => `${location.origin}${location.pathname}${location.search}`);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  async function check(raw) {
+    setLoading(true);
+    setError('');
+    setResult(null);
+    try {
+      const token = parseVerifyToken(raw);
+      if (!token.ok) throw new Error(token.reason);
+      if (service.error) throw new Error(service.error);
+      const status = await service.fetchStatus(token.petId);
+      if (!status)
+        setError(`ไม่พบทะเบียนหมายเลข ${pcId(token.petId)} ในระบบ กรุณาตรวจรหัสอีกครั้ง`);
+      else if (status.unknown)
+        setError(`ตรวจสอบทะเบียน ${pcId(token.petId)} ไม่สำเร็จ กรุณาตรวจรหัสและลองใหม่อีกครั้ง`);
+      else setResult(status);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // เปิดจาก QR มาพร้อม query — ตรวจทันทีครั้งแรก (StrictMode ยิง effect สองครั้ง ใช้ ref กัน)
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !location.search) return;
+    opened.current = true;
+    check(location.href);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="mx-auto w-full max-w-2xl">
+      <h1 className="text-[32px] font-medium leading-tight">ตรวจสถานะบัตรทะเบียนสัตว์</h1>
+      <p className="mt-3 max-w-[65ch] text-muted">
+        สแกน QR บนบัตรหรือกรอกรหัสทะเบียน ระบบอ่านสถานะล่าสุดจากทะเบียนบน Ethereum Sepolia โดยตรง
+        ไม่ต้องมี Wallet และไม่แสดงข้อมูลส่วนตัวของผู้ถือทะเบียน
+      </p>
+
+      <form
+        className="mt-6 rounded-2xl border border-line bg-surface p-6"
+        onSubmit={(e) => {
+          e.preventDefault();
+          check(input);
+        }}
+      >
+        <label className="block text-sm font-medium" htmlFor="verify-token">
+          ลิงก์จาก QR หรือรหัสทะเบียน
+        </label>
+        <div className="mt-2 flex flex-col gap-3 sm:flex-row">
+          <input
+            id="verify-token"
+            type="text"
+            className="min-h-11 w-full flex-1 rounded-[10px] border border-control bg-[#fffaf4] px-3 text-sm"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="PC-0001 หรือ https://…/verify?pet=1&v=2"
+            aria-invalid={Boolean(error && !loading)}
+          />
+          <button
+            type="submit"
+            className="inline-flex min-h-11 items-center justify-center rounded-[10px] border border-transparent bg-action px-4 py-2.5 text-sm font-medium text-white hover:bg-action-deep"
+            disabled={loading}
+          >
+            {loading ? 'กำลังตรวจสอบ…' : 'ตรวจสอบ'}
+          </button>
+        </div>
+        {error && !loading && (
+          <p role="alert" className="mt-3 rounded-lg border border-[#e7cbc2] bg-[#fdf1ed] px-4 py-3 text-sm text-[#9a4e37]">
+            {error}
+          </p>
+        )}
+      </form>
+
+      {result && (
+        <section className="mt-6 rounded-2xl border border-line bg-surface p-6" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold">
+              ทะเบียน {pcId(result.petId)}
+            </h2>
+            <StatusChip label={result.card.label} tone={result.card.tone} />
+          </div>
+          <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-muted">รุ่นบัตร</dt>
+              <dd className="tabular-nums">{result.card.version > 0 ? `รุ่นที่ ${result.card.version}` : 'ยังไม่มีบัตร'}</dd>
+            </div>
+            {result.registration && (
+              <div>
+                <dt className="text-xs text-muted">สถานะทะเบียน</dt>
+                <dd><StatusChip label={STATUS_LABELS[result.registration] || result.registration} tone={STATUS_TONES[result.registration]} /></dd>
+              </div>
+            )}
+            {result.lost && (
+              <div>
+                <dt className="text-xs text-muted">สถานะสัตว์</dt>
+                <dd><StatusChip label={STATUS_LABELS[result.lost] || result.lost} tone={STATUS_TONES[result.lost]} /></dd>
+              </div>
+            )}
+            {result.identity && (
+              <div>
+                <dt className="text-xs text-muted">การยืนยันตัวสัตว์</dt>
+                <dd><StatusChip label={STATUS_LABELS[result.identity] || result.identity} tone={STATUS_TONES[result.identity]} /></dd>
+              </div>
+            )}
+          </dl>
+          <p className="mt-5 border-t border-line pt-4 text-sm text-muted">
+            QR ที่คัดลอกได้ไม่ใช่หลักฐานว่าตัวสัตว์ตรงกับทะเบียน เมื่อจำเป็นต้องอ่านไมโครชิปจากตัวสัตว์
+            โดยสัตวแพทย์ที่ผ่านการรับรอง
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}

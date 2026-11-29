@@ -1,0 +1,202 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { createDemoService } from './demo';
+import { createLiveService } from './live';
+import { watchWallet, mapWalletError, SEPOLIA_CHAIN_ID } from '../shared/wallet';
+import { ConfirmDialog, TxBanner } from './TxFlow';
+
+const emptyData = { pets: [], incoming: [], disputes: [] };
+const tabs = [
+  ['.', 'สัตว์ของฉัน', { end: true }],
+  ['register', 'ยื่นลงทะเบียน', {}],
+  ['disputes', 'ข้อพิพาทของฉัน', {}],
+];
+
+export function OwnerApp() {
+  const demo = new URLSearchParams(location.search).get('demo') === '1';
+  const [service] = useState(() => (demo ? createDemoService() : createLiveService()));
+  const [session, setSession] = useState(() => (service.demo ? service.session() : null));
+  const sessionRef = useRef(null);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+  const [data, setData] = useState(emptyData);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [confirmation, setConfirmation] = useState(null);
+  const [transaction, setTransaction] = useState(null);
+  const navigate = useNavigate();
+
+  const resetForWalletChange = useCallback(async () => {
+    if (!service.demo) {
+      try {
+        // chainChanged จาก switchToSepolia ของเราเองมาหลัง connect resolve ได้ —
+        // เทียบค่าจริงก่อน reset เดิม ๆ ถ้า account/chain เท่าเดิมให้ข้าม
+        const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+        const chainId = await window.ethereum.request({ method: 'eth_chainId' });
+        const same = sessionRef.current
+          ? accounts[0]?.toLowerCase() === sessionRef.current.account.toLowerCase() &&
+            BigInt(chainId) === BigInt(SEPOLIA_CHAIN_ID)
+          : false;
+        if (same) return;
+      } catch {
+        // อ่านค่าไม่ได้ — ถือว่าเปลี่ยนจริงแล้ว reset ตามปกติ
+      }
+    }
+    service.invalidate();
+    setSession(null);
+    setData(emptyData);
+    setConfirmation(null);
+    setTransaction(null);
+    setError('Wallet หรือเครือข่ายเปลี่ยน กรุณาเชื่อมต่อใหม่');
+  }, [service]);
+
+  useEffect(() => {
+    if (!service.demo) return watchWallet(resetForWalletChange);
+  }, [service, resetForWalletChange]);
+
+  async function refresh() {
+    setLoading(true);
+    setError('');
+    try {
+      setData(await service.load());
+      setSession(service.session());
+    } catch (e) {
+      setData(emptyData);
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function connect() {
+    setBusy(true);
+    setError('');
+    try {
+      await service.connect();
+      setSession(service.session());
+      await refresh();
+    } catch (e) {
+      setError(mapWalletError(e).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function submit(action, input, title, details) {
+    setConfirmation({ action, input, title, details });
+    setError('');
+  }
+
+  async function execute() {
+    if (busy || !confirmation) return;
+    const pending = confirmation;
+    setBusy(true);
+    setConfirmation(null);
+    setTransaction(null);
+    try {
+      const result = await service.act(pending.action, pending.input, (tx) => setTransaction(tx));
+      setTransaction((previous) => ({ ...previous, status: 'Confirmed', demo: service.demo }));
+      await refresh();
+      if (pending.action === 'registerPet' && result?.petId) navigate(`/owner/pet/${result.petId}`);
+    } catch (e) {
+      setTransaction((previous) => ({
+        ...previous,
+        status: mapWalletError(e).kind === 'rejected' ? 'Rejected' : 'Failed',
+        demo: service.demo,
+      }));
+      setError(mapWalletError(e).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-[32px] font-medium leading-tight">ทะเบียนของฉัน</h1>
+          <p className="mt-2 max-w-[65ch] text-muted">
+            จัดการทะเบียนสัตว์เลี้ยงที่คุณถืออยู่บน Ethereum Sepolia
+            การเปลี่ยนสถานะทุกครั้งต้องลงนามด้วย Wallet ของคุณเอง
+          </p>
+        </div>
+        {session ? (
+          <div className="text-right text-xs text-muted">
+            <span className="block">Wallet เชื่อมต่อแล้ว</span>
+            <code className="mt-1 block text-ink">{session.account}</code>
+          </div>
+        ) : (
+          <button
+            className="inline-flex min-h-11 items-center rounded-[10px] border border-transparent bg-action px-4 py-2.5 text-sm font-medium text-white hover:bg-action-deep"
+            onClick={connect}
+            disabled={busy}
+          >
+            เชื่อม Wallet
+          </button>
+        )}
+      </div>
+
+      {service.demo && (
+        <p className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">
+          โหมดสาธิต — ข้อมูลจำลองอยู่ใน memory ไม่ใช่ธุรกรรมจริงและไม่มีลิงก์ Etherscan
+          <a className="ml-2 underline" href="/owner">กลับไปโหมดเชื่อมจริง</a>
+        </p>
+      )}
+      {!service.demo && (
+        <p className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">
+          Ethereum Sepolia · ต้องมี deployment ของทีมก่อนเชื่อมจริง
+          <a className="ml-2 underline" href="/owner?demo=1">เปิดโหมดสาธิต</a>
+        </p>
+      )}
+
+      <nav aria-label="เมนูทะเบียนของฉัน" className="mt-6 flex flex-wrap gap-1 border-b border-line pb-2">
+        {tabs.map(([to, label, props]) => (
+          <NavLink
+            key={to}
+            to={to}
+            {...props}
+            className={({ isActive }) =>
+              `inline-flex min-h-9 items-center rounded-[10px] px-3 text-sm font-medium no-underline transition-colors ${
+                isActive ? 'bg-action text-white hover:bg-action-deep' : 'text-ink hover:bg-[#faf3ea]'
+              }`
+            }
+          >
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+
+      {error && (
+        <p role="alert" className="mt-4 rounded-xl border border-[#e7cbc2] bg-[#fdf1ed] px-4 py-3 text-sm text-[#9a4e37]">
+          {error}
+        </p>
+      )}
+      <div className="mt-4">
+        <TxBanner transaction={transaction} demo={service.demo} />
+      </div>
+
+      {loading && <p className="mt-6 text-sm text-muted">กำลังโหลดข้อมูลจาก Chain…</p>}
+
+      <Outlet
+        context={{
+          data,
+          session,
+          service,
+          busy,
+          loading,
+          submit,
+          refresh,
+        }}
+      />
+
+      <ConfirmDialog
+        confirmation={confirmation}
+        busy={busy}
+        onConfirm={execute}
+        onCancel={() => setConfirmation(null)}
+      />
+    </div>
+  );
+}

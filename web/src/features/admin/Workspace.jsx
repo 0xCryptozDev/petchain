@@ -1,4 +1,5 @@
 import { DraftContext } from "./Drafts";
+import "./workspace.css";
 import petsBanner from "./assets/pets-banner.webp";
 import { decisionSummary } from "./decision-summary";
 import { Tooltip } from "./controls";
