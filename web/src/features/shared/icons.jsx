@@ -60,6 +60,25 @@ export function WarningIcon({ size, className }) {
 }
 
 /**
+ * ขวดทดลอง — ปุ่ม/ป้าย "โหมดสาธิต" แทน emoji 🧪
+ */
+export function FlaskIcon({ size, className }) {
+  return (
+    <SvgBase size={size} className={className}>
+      <path
+        d="M9.8 3.4 h4.4 M10.6 3.4 v5.1 L5.9 17.4 a2.2 2.2 0 0 0 2 3.2 h8.2 a2.2 2.2 0 0 0 2-3.2 L13.4 8.5 V3.4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M8.3 14.4 h7.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </SvgBase>
+  );
+}
+
+/**
  * รอยเท้าสัตว์ (4 นิ้ว + ฝ่าเท้า) — โลโก้หัวมุมเว็บ แทน emoji 🐾
  */
 export function PawIcon({ size, className }) {

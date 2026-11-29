@@ -49,6 +49,9 @@ try {
   check(/ตั้งค่าระบบ/.test(allJs), 'หน้า /settings (ตั้งค่าระบบ) อยู่ใน JS bundle');
   check(/petchain\.contractAddress/.test(allJs), 'contract-config (key petchain.contractAddress) อยู่ใน JS bundle');
   check(/\/settings/.test(allJs), 'route /settings ถูกอ้างถึงใน JS bundle');
+  // โหมดสาธิตแบบทั้งเว็บ — flag กลาง (demo-mode) + ป้ายต้องถูก bundle จริง
+  check(/petchain\.demo/.test(allJs), 'demo-mode flag (key petchain.demo) อยู่ใน JS bundle');
+  check(/โหมดสาธิต/.test(allJs), 'ป้าย "โหมดสาธิต" อยู่ใน JS bundle');
   check(/src="\.\//.test(html) || /assets\/index-/.test(html), 'index.html อ้าง entry asset จริง');
 } catch (err) {
   console.error('FAIL  อ่าน dist ไม่ได้ — ต้องรัน `npm run build` ก่อน');

@@ -1,11 +1,13 @@
 import { Suspense, lazy } from 'react';
-import { Link, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
 import { VerifyPage } from './features/public/VerifyPage';
 import { SettingsPage } from './features/shared/SettingsPage';
 import { OwnerApp } from './features/owner/OwnerApp';
 import { Dashboard, DisputesPage, PetDetailPage, RegisterPetPage } from './features/owner/OwnerPages';
 import { WalletConnectCard } from './features/shared/WalletConnectCard';
-import { PawIcon } from './features/shared/icons';
+import { enterDemo, exitDemo } from './features/shared/demo-mode';
+import { useDemoMode } from './features/shared/use-demo-mode';
+import { FlaskIcon, PawIcon, WarningIcon } from './features/shared/icons';
 
 // Vet/Admin workspace ของ rattanapon — mount ที่ route ของทีมตาม handoff
 // (docs/vet-admin-integration.md) โดยไม่แก้ module boundary เดิม
@@ -27,12 +29,42 @@ const navItems = [
   ['/settings', 'ตั้งค่าระบบ', false],
 ];
 
+/**
+ * แถบบอกสถานะโหมดสาธิต — วางใน AppShell ให้เห็นทุก route ที่อยู่ใน shell
+ * (ยกเว้น /admin ซึ่ง mount นอก AppShell ตามโครงเดิม และมี demo handshake ของตัวเอง)
+ * ป้ายต้องชัดเจนตลอดเวลาที่ข้อมูลจำลองแสดง ผู้ใช้ต้องไม่เผลอคิดว่าเป็นข้อมูลจริง
+ */
+function DemoBanner() {
+  const demo = useDemoMode();
+  if (!demo) return null;
+  return (
+    <div role="status" className="sticky top-0 z-40 border-b border-[#e9dcc0] bg-[#faf3e2]">
+      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
+        <p className="inline-flex items-center gap-2 text-sm text-[#876322]">
+          <WarningIcon />
+          <span>
+            <strong className="font-semibold">โหมดสาธิต</strong> — ข้อมูลจำลอง ไม่ได้เขียนบน Blockchain
+          </span>
+        </p>
+        <button
+          type="button"
+          className="inline-flex min-h-9 items-center rounded-[10px] border border-[#876322] px-3 text-sm font-medium text-[#876322] transition-colors hover:bg-[#f2e6cb]"
+          onClick={exitDemo}
+        >
+          ออกจากโหมดสาธิต
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function AppShell() {
   return (
     <div className="min-h-screen">
       <a className="fixed -top-32 left-5 z-50 bg-white p-4 focus:top-3" href="#pc-content">
         ข้ามไปเนื้อหา
       </a>
+      <DemoBanner />
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <Link to="/" className="inline-flex items-center gap-2 text-2xl font-semibold text-ink no-underline">
@@ -69,6 +101,40 @@ function AppShell() {
   );
 }
 
+/**
+ * การ์ดทางเลือกของโหมดสาธิต — คู่กับการ์ดเชื่อม wallet จริง
+ * เข้า demo ได้โดยไม่ต้องมี wallet หรือ contract จริง และทุกหน้าจะมีแถบ "โหมดสาธิต" กำกับ
+ */
+function DemoCard() {
+  const demo = useDemoMode();
+  const navigate = useNavigate();
+  function startDemo() {
+    enterDemo();
+    navigate('/owner');
+  }
+  return (
+    <div className="rounded-2xl border border-line bg-surface p-6">
+      <h2 className="text-lg font-semibold text-ink">ทดลองใช้โหมดสาธิต</h2>
+      <p className="mt-2 text-sm text-muted">
+        ลองใช้ทั้งระบบทันทีโดยไม่ต้องเชื่อม Wallet หรือมี Contract จริง — ทุกข้อมูลเป็นข้อมูลจำลอง
+        ไม่ได้เขียนบน Blockchain และทุกหน้าจะมีป้าย "โหมดสาธิต" กำกับตลอด
+      </p>
+      <button
+        type="button"
+        className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-action bg-transparent px-5 py-2.5 text-sm font-medium text-action transition-colors hover:bg-[#faf3ea]"
+        onClick={startDemo}
+      >
+        <FlaskIcon /> {demo ? 'กลับเข้าหน้าโหมดสาธิต' : 'ทดลองใช้โหมดสาธิต'}
+      </button>
+      {demo && (
+        <p className="mt-2 text-xs text-muted">
+          ขณะนี้โหมดสาธิตเปิดอยู่ — กดปุ่มเพื่อไปหน้าทะเบียน หรือกด "ออกจากโหมดสาธิต" ในแถบด้านบน
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Home() {
   return (
     <div className="py-10">
@@ -78,8 +144,10 @@ function Home() {
         บันทึกผลรับรองบน Ethereum Sepolia เพื่อให้หลายฝ่ายตรวจประวัติร่วมกันได้
       </p>
       {/* เชื่อม wallet — ยืนยันทุกอย่างผ่าน extension MetaMask ไม่มี private key ในระบบ */}
-      <div className="mt-6">
+      {/* คู่กับโหมดสาธิต — ทางเลือกสำหรับคนที่ยังไม่มี wallet/contract */}
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <WalletConnectCard />
+        <DemoCard />
       </div>
       <div className="mt-8 grid gap-4 sm:grid-cols-3">
         {[

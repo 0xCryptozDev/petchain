@@ -5,10 +5,80 @@ import { parseVerifyToken } from './verify-token';
 import { pcId, STATUS_LABELS, STATUS_TONES } from '../shared/registry-format';
 import { StatusChip } from '../shared/StatusChip';
 import { useContractConfig } from '../shared/use-contract-config';
+import { useDemoMode } from '../shared/use-demo-mode';
+
+// บัตรตัวอย่างของโหมดสาธิต — รูปร่างตรงกับผล fetchStatus ของ public-service แต่เป็นข้อมูลจำลองล้วน
+// ไม่มี address/wallet/tx hash จริง และไม่เคยยิง RPC ในโหมดนี้
+const DEMO_VERIFY_CARDS = [
+  {
+    petId: '1',
+    card: { status: 'Valid', label: 'บัตรใช้งานได้', tone: 'positive', version: 1 },
+    registration: 'Active',
+    lost: 'Normal',
+    identity: 'Verified',
+  },
+  {
+    petId: '2',
+    card: { status: 'NoCard', label: 'ยังไม่ออกบัตร', tone: 'neutral', version: 0 },
+  },
+];
+
+/** การ์ดผลตรวจ — ใช้ทั้งผลจาก Chain จริงและบัตรตัวอย่างของโหมดสาธิต (demo = true → ติดป้ายกำกับ) */
+function ResultCard({ result, demo = false }) {
+  return (
+    <section className="mt-6 rounded-2xl border border-line bg-surface p-6" aria-live="polite">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold">
+          ทะเบียน {pcId(result.petId)}
+          {demo && <span className="ml-2 text-sm font-normal text-muted">(โหมดสาธิต — ข้อมูลจำลอง)</span>}
+        </h2>
+        <StatusChip label={result.card.label} tone={result.card.tone} />
+      </div>
+      <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        <div>
+          <dt className="text-xs text-muted">รุ่นบัตร</dt>
+          <dd className="tabular-nums">{result.card.version > 0 ? `รุ่นที่ ${result.card.version}` : 'ยังไม่มีบัตร'}</dd>
+        </div>
+        {result.registration && (
+          <div>
+            <dt className="text-xs text-muted">สถานะทะเบียน</dt>
+            <dd><StatusChip label={STATUS_LABELS[result.registration] || result.registration} tone={STATUS_TONES[result.registration]} /></dd>
+          </div>
+        )}
+        {result.lost && (
+          <div>
+            <dt className="text-xs text-muted">สถานะสัตว์</dt>
+            <dd><StatusChip label={STATUS_LABELS[result.lost] || result.lost} tone={STATUS_TONES[result.lost]} /></dd>
+          </div>
+        )}
+        {result.identity && (
+          <div>
+            <dt className="text-xs text-muted">การยืนยันตัวสัตว์</dt>
+            <dd><StatusChip label={STATUS_LABELS[result.identity] || result.identity} tone={STATUS_TONES[result.identity]} /></dd>
+          </div>
+        )}
+      </dl>
+      {demo ? (
+        <p className="mt-5 border-t border-line pt-4 text-sm text-muted">
+          นี่คือบัตรตัวอย่างของโหมดสาธิต ไม่ได้อ่านจาก Blockchain — การตรวจบัตรจริงต้องมี Contract
+          ที่ deploy แล้วบน Sepolia ตามที่ตั้งในหน้า "ตั้งค่าระบบ"
+        </p>
+      ) : (
+        <p className="mt-5 border-t border-line pt-4 text-sm text-muted">
+          QR ที่คัดลอกได้ไม่ใช่หลักฐานว่าตัวสัตว์ตรงกับทะเบียน เมื่อจำเป็นต้องอ่านไมโครชิปจากตัวสัตว์
+          โดยสัตวแพทย์ที่ผ่านการรับรอง
+        </p>
+      )}
+    </section>
+  );
+}
 
 export function VerifyPage() {
   const { address } = useContractConfig();
+  const demo = useDemoMode();
   const service = useMemo(() => {
+    // โหมดสาธิต — ไม่สร้าง service ไม่ยิง RPC ใด ๆ แสดงบัตรตัวอย่างแทน
+    if (demo) return null;
     try {
       return createPublicService();
     } catch (e) {
@@ -16,7 +86,7 @@ export function VerifyPage() {
     }
     // address เปลี่ยน (ตั้งใน /settings หรือ tab อื่น) → สร้าง service ใหม่ให้อ่าน address ล่าสุด
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [address]);
+  }, [address, demo]);
   const [input, setInput] = useState(() => `${location.origin}${location.pathname}${location.search}`);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
@@ -28,6 +98,18 @@ export function VerifyPage() {
     setResult(null);
     try {
       const token = parseVerifyToken(raw);
+      // โหมดสาธิต — ตรวจกับบัตรตัวอย่างใน memory เท่านั้น ไม่ยิง RPC และไม่แสดง address จริง
+      if (demo) {
+        if (!token.ok) throw new Error(token.reason);
+        const sample = DEMO_VERIFY_CARDS.find((card) => card.petId === String(token.petId));
+        if (!sample)
+          setError(
+            `โหมดสาธิตมีบัตรตัวอย่างเฉพาะ ${DEMO_VERIFY_CARDS.map((card) => pcId(card.petId)).join(' และ ')} — ไม่พบทะเบียนหมายเลข ${pcId(token.petId)}`,
+          );
+        else setResult(sample);
+        return;
+      }
+      if (!token.ok) throw new Error(token.reason);
       if (!token.ok) throw new Error(token.reason);
       if (service.error) throw new Error(service.error);
       const status = await service.fetchStatus(token.petId);
@@ -60,7 +142,17 @@ export function VerifyPage() {
         ไม่ต้องมี Wallet และไม่แสดงข้อมูลส่วนตัวของผู้ถือทะเบียน
       </p>
 
-      {!address && (
+      {demo && (
+        <p
+          role="status"
+          className="mt-4 rounded-xl border border-[#e9dcc0] bg-[#faf3e2] px-4 py-3 text-sm text-[#876322]"
+        >
+          โหมดสาธิต — แสดง "บัตรตัวอย่าง" ข้อมูลจำลอง ไม่ยิง RPC จริงและไม่แสดง address ใด ๆ
+          การตรวจบัตรของจริงต้องมี Contract ที่ deploy แล้วบน Sepolia ก่อน
+        </p>
+      )}
+
+      {!demo && !address && (
         <p
           role="status"
           className="mt-4 rounded-xl border border-[#e9dcc0] bg-[#faf3e2] px-4 py-3 text-sm text-[#876322]"
@@ -106,44 +198,17 @@ export function VerifyPage() {
         )}
       </form>
 
-      {result && (
-        <section className="mt-6 rounded-2xl border border-line bg-surface p-6" aria-live="polite">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-semibold">
-              ทะเบียน {pcId(result.petId)}
-            </h2>
-            <StatusChip label={result.card.label} tone={result.card.tone} />
-          </div>
-          <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-            <div>
-              <dt className="text-xs text-muted">รุ่นบัตร</dt>
-              <dd className="tabular-nums">{result.card.version > 0 ? `รุ่นที่ ${result.card.version}` : 'ยังไม่มีบัตร'}</dd>
-            </div>
-            {result.registration && (
-              <div>
-                <dt className="text-xs text-muted">สถานะทะเบียน</dt>
-                <dd><StatusChip label={STATUS_LABELS[result.registration] || result.registration} tone={STATUS_TONES[result.registration]} /></dd>
-              </div>
-            )}
-            {result.lost && (
-              <div>
-                <dt className="text-xs text-muted">สถานะสัตว์</dt>
-                <dd><StatusChip label={STATUS_LABELS[result.lost] || result.lost} tone={STATUS_TONES[result.lost]} /></dd>
-              </div>
-            )}
-            {result.identity && (
-              <div>
-                <dt className="text-xs text-muted">การยืนยันตัวสัตว์</dt>
-                <dd><StatusChip label={STATUS_LABELS[result.identity] || result.identity} tone={STATUS_TONES[result.identity]} /></dd>
-              </div>
-            )}
-          </dl>
-          <p className="mt-5 border-t border-line pt-4 text-sm text-muted">
-            QR ที่คัดลอกได้ไม่ใช่หลักฐานว่าตัวสัตว์ตรงกับทะเบียน เมื่อจำเป็นต้องอ่านไมโครชิปจากตัวสัตว์
-            โดยสัตวแพทย์ที่ผ่านการรับรอง
-          </p>
-        </section>
+      {/* โหมดสาธิต — โชว์บัตรตัวอย่างไว้ก่อน พอค้นแล้วเปลี่ยนเป็นการ์ดผลที่ค้นได้ */}
+      {demo && !result && (
+        <div>
+          <h2 className="mt-8 text-lg font-semibold">บัตรตัวอย่าง (โหมดสาธิต)</h2>
+          {DEMO_VERIFY_CARDS.map((card) => (
+            <ResultCard key={card.petId} result={card} demo />
+          ))}
+        </div>
       )}
+
+      {result && <ResultCard result={result} demo={demo} />}
     </div>
   );
 }
