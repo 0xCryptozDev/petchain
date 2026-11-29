@@ -9,7 +9,7 @@ import { BrowserProvider, formatEther, formatUnits } from 'ethers';
 import { connect, etherscanAddressUrl, etherscanTxUrl, mapWalletError, SEPOLIA_CHAIN_ID, watchWallet } from '../shared/wallet';
 import { shortAddress } from '../shared/registry-format';
 import { MetaMaskFox, WarningIcon } from '../shared/icons';
-import { MIN_DEPLOY_ETH, estimateRequiredWei, canDeployTransition, buildDeployData, checkBalance, resolveContractAddress, validateArtifact, validateCommittee } from './deploy-core';
+import { MIN_DEPLOY_ETH, MIN_DEPLOY_WEI, estimateRequiredWei, canDeployTransition, buildDeployData, checkBalance, resolveContractAddress, validateArtifact, validateCommittee } from './deploy-core';
 import artifact from './artifact.json';
 
 const initialCommittee = ['', '', ''];
