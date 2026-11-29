@@ -5,8 +5,8 @@ import { SettingsPage } from './features/shared/SettingsPage';
 import { OwnerApp } from './features/owner/OwnerApp';
 import { Dashboard, DisputesPage, PetDetailPage, RegisterPetPage } from './features/owner/OwnerPages';
 import { Icon, SecondaryButton } from './features/shared/warmcare';
-import { enterDemo, exitDemo } from './features/shared/demo-mode';
-import { useDemoMode } from './features/shared/use-demo-mode';
+import { enterDemo } from './features/shared/demo-mode';
+import { useDemoMode, useExitDemo } from './features/shared/use-demo-mode';
 import { FlaskIcon, WarningIcon } from './features/shared/icons';
 import './features/shared/warmcare.css';
 // ภาพ hero ใช้ไฟล์เดียวกับที่ rattanapon ติดตั้งไว้ใน features/admin/assets
@@ -42,6 +42,7 @@ const navItems = [
  */
 function DemoBanner() {
   const demo = useDemoMode();
+  const leaveDemo = useExitDemo();
   if (!demo) return null;
   return (
     <div role="status" className="sticky top-0 z-40 border-b border-[#e9dcc0] bg-[#faf3e2]">
@@ -54,7 +55,7 @@ function DemoBanner() {
         </p>
         <SecondaryButton
           className="!min-h-9 !border-[#876322] !bg-transparent !px-3 !text-[13px] !text-[#876322] hover:!bg-[#f2e6cb]"
-          onClick={exitDemo}
+          onClick={leaveDemo}
         >
           ออกจากโหมดสาธิต
         </SecondaryButton>

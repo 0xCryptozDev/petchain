@@ -4,8 +4,7 @@ import { createDemoService } from './demo';
 import { createLiveService } from './live';
 import { watchWallet, mapWalletError, SEPOLIA_CHAIN_ID } from '../shared/wallet';
 import { useContractConfig } from '../shared/use-contract-config';
-import { exitDemo } from '../shared/demo-mode';
-import { useDemoMode } from '../shared/use-demo-mode';
+import { useDemoMode, useExitDemo } from '../shared/use-demo-mode';
 import { ConfirmDialog, TxBanner } from './TxFlow';
 import { Icon, LoadingBlock, Notice, PrimaryButton } from '../shared/warmcare';
 
@@ -21,6 +20,7 @@ export function OwnerApp() {
   // โดยทำงานร่วมกับ flag กลางของ demo-mode (เข้า demo จากหน้าแรกแล้วก็ใช้ demo service ได้ทันที)
   const demoFromQuery = new URLSearchParams(location.search).get('demo') === '1';
   const demoFlag = useDemoMode();
+  const leaveDemo = useExitDemo();
   const wantDemo = demoFlag || demoFromQuery;
   const [service, setService] = useState(() => (wantDemo ? createDemoService() : createLiveService()));
   const [session, setSession] = useState(() => (service.demo ? service.session() : null));
@@ -173,8 +173,8 @@ export function OwnerApp() {
               </strong>
               <span>ข้อมูลจำลองอยู่ใน memory ไม่ใช่ธุรกรรมจริงและไม่มีลิงก์ Etherscan</span>
             </span>
-            {/* href="/owner" เดิมใช้ไม่ได้อีกแล้ว — ตอนนี้ demo เป็น flag กลาง ต้องออกผ่าน exitDemo */}
-            <button type="button" className="underline" onClick={() => exitDemo()}>
+            {/* ใช้ useExitDemo — strip ?demo=1 ใน URL ด้วย ไม่งั้น query ชนะ flag ที่เพิ่งลบ */}
+            <button type="button" className="underline" onClick={leaveDemo}>
               กลับไปโหมดเชื่อมจริง
             </button>
           </p>

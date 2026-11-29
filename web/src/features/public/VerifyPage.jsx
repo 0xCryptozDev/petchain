@@ -107,6 +107,13 @@ export function VerifyPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // demo เปลี่ยนขณะผลตรวจค้าง → เคลียร์ทันที (pattern เดียวกับการสลับ service ใน OwnerApp)
+  // กันผลตรวจจากบัตรตัวอย่างถูกแสดงเป็นผลจริงเมื่อออกจาก demo (และกลับกัน)
+  useEffect(() => {
+    setResult(null);
+    setError('');
+  }, [demo]);
+
   async function check(raw) {
     setLoading(true);
     setError('');
@@ -143,6 +150,10 @@ export function VerifyPage() {
   const opened = useRef(false);
   useEffect(() => {
     if (opened.current || !location.search) return;
+    // query ที่ไม่มีรหัสทะเบียน (เช่น ?demo=1 จากการเข้าโหมดสาธิต) ไม่ต้อง auto-check
+    // ไม่งั้นหน้ายิง error "รหัสไม่ถูกต้อง" ทันทีที่เปิด (cryptoz-review ข้อ 4)
+    const params = new URLSearchParams(location.search);
+    if (!['pet', 'id', 'petId'].some((key) => params.has(key))) return;
     opened.current = true;
     check(location.href);
     // eslint-disable-next-line react-hooks/exhaustive-deps

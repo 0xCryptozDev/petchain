@@ -66,6 +66,17 @@ export function applyDemoQuery(search) {
   return parsed;
 }
 
+/**
+ * เหมือน applyDemoQuery แต่ข้าม path ของ admin — /admin มีระบบ demo ของตัวเอง
+ * (in-memory + ?demo=1 ของตัวเอง) ถ้า sync เป็น flag กลางด้วย การเปิด /admin?demo=1
+ * จะเผลอเปิดโหมดสาธิตทั้งเว็บทั้งที่ผู้ใช้ไม่ได้เลือก (cryptoz-review ข้อ 2)
+ * เรียกจาก main.jsx ด้วย location.pathname + location.search
+ */
+export function applyDemoQueryForPath(pathname, search) {
+  if (String(pathname || '').startsWith('/admin')) return null;
+  return applyDemoQuery(search);
+}
+
 const listeners = new Set();
 
 function notifyChange() {
