@@ -3,6 +3,7 @@ import { Link, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom
 import { VerifyPage } from './features/public/VerifyPage';
 import { OwnerApp } from './features/owner/OwnerApp';
 import { Dashboard, DisputesPage, PetDetailPage, RegisterPetPage } from './features/owner/OwnerPages';
+import { WalletConnectCard } from './features/shared/WalletConnectCard';
 
 // Vet/Admin workspace ของ rattanapon — mount ที่ route ของทีมตาม handoff
 // (docs/vet-admin-integration.md) โดยไม่แก้ module boundary เดิม
@@ -10,11 +11,17 @@ const AdminWorkspace = lazy(() =>
   import('./features/admin/Workspace').then((m) => ({ default: m.Workspace })),
 );
 
+// Deploy UI ของ norawat (docs/deploy-ui.md) — lazy เหมือน admin เพราะ artifact.json ใหญ่
+const DeployPage = lazy(() =>
+  import('./features/deploy/DeployPage').then((m) => ({ default: m.DeployPage })),
+);
+
 const navItems = [
   ['/', 'หน้าแรก', true],
   ['/verify', 'ตรวจบัตร', false],
   ['/owner', 'ทะเบียนของฉัน', false],
   ['/admin', 'ศูนย์ตรวจรับรอง', false],
+  ['/deploy', 'Deploy (ผู้ดูแล)', false],
 ];
 
 function AppShell() {
@@ -67,6 +74,10 @@ function Home() {
         PetChain แยกการระบุตัวสัตว์ การตรวจหลักฐานเจ้าของ และการรับรองทะเบียนออกจากกัน
         บันทึกผลรับรองบน Ethereum Sepolia เพื่อให้หลายฝ่ายตรวจประวัติร่วมกันได้
       </p>
+      {/* เชื่อม wallet — ยืนยันทุกอย่างผ่าน extension MetaMask ไม่มี private key ในระบบ */}
+      <div className="mt-6">
+        <WalletConnectCard />
+      </div>
       <div className="mt-8 grid gap-4 sm:grid-cols-3">
         {[
           ['/verify', 'ตรวจบัตรทะเบียน', 'สแกน QR หรือกรอกรหัส อ่านสถานะล่าสุดจาก Chain โดยไม่ต้องมี Wallet'],
@@ -116,6 +127,15 @@ export default function App() {
           <Route path="disputes" element={<DisputesPage />} />
         </Route>
         <Route path="*" element={<NotFound />} />
+        {/* Deploy UI — lazy mount, artifact.json อยู่ใน chunk ของตัวเอง */}
+        <Route
+          path="deploy"
+          element={
+            <Suspense fallback={<LoadingScreen />}>
+              <DeployPage />
+            </Suspense>
+          }
+        />
       </Route>
       {/* Vet/Admin workspace เต็มหน้าจอ — มี chrome/sidebar ของตัวเอง */}
       <Route
