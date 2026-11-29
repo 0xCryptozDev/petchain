@@ -9,6 +9,7 @@ import { BrowserProvider, formatEther, formatUnits } from 'ethers';
 import { connect, etherscanAddressUrl, etherscanTxUrl, mapWalletError, SEPOLIA_CHAIN_ID, watchWallet } from '../shared/wallet';
 import { shortAddress } from '../shared/registry-format';
 import { MetaMaskFox, WarningIcon } from '../shared/icons';
+import { useDemoMode } from '../shared/use-demo-mode';
 import { MIN_DEPLOY_ETH, MIN_DEPLOY_WEI, estimateRequiredWei, canDeployTransition, buildDeployData, checkBalance, resolveContractAddress, validateArtifact, validateCommittee } from './deploy-core';
 import artifact from './artifact.json';
 
@@ -16,6 +17,8 @@ const initialCommittee = ['', '', ''];
 
 export function DeployPage() {
   const artifactInfo = useMemo(() => validateArtifact(artifact), []);
+  // หน้านี้เป็นของจริงเสมอ (ยิง tx ผ่าน wallet) — demo ไม่มีผล จึงแค่บอกผู้ใช้ชัด ๆ ไม่ปลอม tx ใด ๆ
+  const demo = useDemoMode();
   const [phase, setPhase] = useState('idle');
   const phaseRef = useRef(phase);
   useEffect(() => {
@@ -201,7 +204,18 @@ export function DeployPage() {
       <p className="inline-flex items-center gap-1.5 rounded-full border border-[#e7cbc2] bg-[#fdf1ed] px-3 py-1 text-xs font-medium text-[#9a4e37]">
         <WarningIcon /> สำหรับผู้ดูแลระบบ — หน้านี้ deploy Contract จริงขึ้น Sepolia และใช้ gas ของ wallet คุณ
       </p>
-      <h1 className="mt-3 text-[32px] font-medium leading-tight">Deploy PetChain ด้วย MetaMask</h1>
+      {demo && (
+        <p
+          role="status"
+          className="mt-3 rounded-xl border border-[#e9dcc0] bg-[#faf3e2] px-4 py-3 text-sm text-[#876322]"
+        >
+          โหมดสาธิต — หน้า Deploy ใช้กับ wallet จริงเท่านั้น ทุกธุรกรรมบนหน้านี้เป็นธุรกรรมจริง
+          และไม่มีผลอะไรเปลี่ยนในโหมดสาธิต
+        </p>
+      )}
+      <h1 className={demo ? 'mt-2 text-[32px] font-medium leading-tight' : 'mt-3 text-[32px] font-medium leading-tight'}>
+        Deploy PetChain ด้วย MetaMask
+      </h1>
       <p className="mt-2 max-w-[65ch] text-muted">
         คอมไพล์เสร็จล่วงหน้าด้วย <code>scripts/build-artifact.mjs</code> (solc-js 0.8.28, optimizer
         200 runs, evmVersion paris เดียวกับ harness) — หน้านี้แค่ส่ง bytecode ให้ MetaMask ของคุณลงนาม

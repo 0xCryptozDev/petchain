@@ -1,10 +1,13 @@
 import { Suspense, lazy } from 'react';
-import { Link, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
 import { VerifyPage } from './features/public/VerifyPage';
 import { SettingsPage } from './features/shared/SettingsPage';
 import { OwnerApp } from './features/owner/OwnerApp';
 import { Dashboard, DisputesPage, PetDetailPage, RegisterPetPage } from './features/owner/OwnerPages';
-import { Icon } from './features/shared/warmcare';
+import { Icon, SecondaryButton } from './features/shared/warmcare';
+import { enterDemo } from './features/shared/demo-mode';
+import { useDemoMode, useExitDemo } from './features/shared/use-demo-mode';
+import { FlaskIcon, WarningIcon } from './features/shared/icons';
 import './features/shared/warmcare.css';
 // ภาพ hero ใช้ไฟล์เดียวกับที่ rattanapon ติดตั้งไว้ใน features/admin/assets
 // (ไม่แก้ไขไฟล์ฝั่ง admin — ควรย้ายมาที่ shared/assets เมื่อ consolidate)
@@ -31,12 +34,43 @@ const navItems = [
   ['/settings', 'ตั้งค่าระบบ', false],
 ];
 
+/**
+ * แถบบอกสถานะโหมดสาธิต — วางใน AppShell ให้เห็นทุก route ที่อยู่ใน shell
+ * (ยกเว้น /admin ซึ่ง mount นอก AppShell ตามโครงเดิม และมี demo handshake ของตัวเอง)
+ * ป้ายต้องชัดเจนตลอดเวลาที่ข้อมูลจำลองแสดง ผู้ใช้ต้องไม่เผลอคิดว่าเป็นข้อมูลจริง
+ * พาเลตต์เดียวกับป้าย pending ของ Warm Care (StatusChip toneClass)
+ */
+function DemoBanner() {
+  const demo = useDemoMode();
+  const leaveDemo = useExitDemo();
+  if (!demo) return null;
+  return (
+    <div role="status" className="sticky top-0 z-40 border-b border-[#e9dcc0] bg-[#faf3e2]">
+      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
+        <p className="inline-flex items-center gap-2 text-sm text-[#876322]">
+          <WarningIcon />
+          <span>
+            <strong className="font-semibold">โหมดสาธิต</strong> — ข้อมูลจำลอง ไม่ได้เขียนบน Blockchain
+          </span>
+        </p>
+        <SecondaryButton
+          className="!min-h-9 !border-[#876322] !bg-transparent !px-3 !text-[13px] !text-[#876322] hover:!bg-[#f2e6cb]"
+          onClick={leaveDemo}
+        >
+          ออกจากโหมดสาธิต
+        </SecondaryButton>
+      </div>
+    </div>
+  );
+}
+
 function AppShell() {
   return (
     <div className="pc-page min-h-screen">
       <a className="fixed -top-32 left-5 z-50 bg-white p-4 focus:top-3" href="#pc-content">
         ข้ามไปเนื้อหา
       </a>
+      <DemoBanner />
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4 sm:px-6">
           <Link
@@ -102,6 +136,45 @@ const features = [
   ],
 ];
 
+/**
+ * การ์ดทางเลือกของโหมดสาธิต — คู่กับการ์ดเชื่อม wallet จริง (ผิว pc-card เดียวกับช่องทางการใช้งาน)
+ * เข้า demo ได้โดยไม่ต้องมี wallet หรือ contract จริง และทุกหน้าจะมีแถบ "โหมดสาธิต" กำกับ
+ */
+function DemoCard() {
+  const demo = useDemoMode();
+  const navigate = useNavigate();
+  function startDemo() {
+    enterDemo();
+    navigate('/owner');
+  }
+  return (
+    <div className="pc-card flex flex-col p-6">
+      <span
+        aria-hidden="true"
+        className="grid h-10 w-10 place-items-center rounded-xl bg-[#fffaf3] text-action [&_svg]:h-5 [&_svg]:w-5"
+      >
+        <FlaskIcon />
+      </span>
+      <h2 className="mt-4 text-lg font-semibold text-ink">ทดลองใช้โหมดสาธิต</h2>
+      <p className="mt-2 block text-sm leading-6 text-muted">
+        ลองใช้ทั้งระบบทันทีโดยไม่ต้องเชื่อม Wallet หรือมี Contract จริง — ทุกข้อมูลเป็นข้อมูลจำลอง
+        ไม่ได้เขียนบน Blockchain และทุกหน้าจะมีป้าย "โหมดสาธิต" กำกับตลอด
+      </p>
+      <div className="mt-auto pt-4">
+        <SecondaryButton className="!text-action" onClick={startDemo}>
+          <FlaskIcon className="h-4 w-4" />
+          {demo ? 'กลับเข้าหน้าโหมดสาธิต' : 'ทดลองใช้โหมดสาธิต'}
+        </SecondaryButton>
+        {demo && (
+          <p className="mt-2 text-xs text-muted">
+            ขณะนี้โหมดสาธิตเปิดอยู่ — กดปุ่มเพื่อไปหน้าทะเบียน หรือกด "ออกจากโหมดสาธิต" ในแถบด้านบน
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Home() {
   return (
     <div className="py-8">
@@ -137,8 +210,10 @@ function Home() {
       </section>
 
       {/* เชื่อม wallet — ยืนยันทุกอย่างผ่าน extension MetaMask ไม่มี private key ในระบบ */}
-      <div className="mt-6">
+      {/* คู่กับโหมดสาธิต — ทางเลือกสำหรับคนที่ยังไม่มี wallet/contract */}
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <WalletConnectCard />
+        <DemoCard />
       </div>
 
       <section aria-label="ช่องทางการใช้งาน" className="mt-8">

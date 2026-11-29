@@ -4,6 +4,7 @@ import { createDemoService } from './demo';
 import { createLiveService } from './live';
 import { watchWallet, mapWalletError, SEPOLIA_CHAIN_ID } from '../shared/wallet';
 import { useContractConfig } from '../shared/use-contract-config';
+import { useDemoMode, useExitDemo } from '../shared/use-demo-mode';
 import { ConfirmDialog, TxBanner } from './TxFlow';
 import { Icon, LoadingBlock, Notice, PrimaryButton } from '../shared/warmcare';
 
@@ -15,8 +16,13 @@ const tabs = [
 ];
 
 export function OwnerApp() {
-  const demo = new URLSearchParams(location.search).get('demo') === '1';
-  const [service] = useState(() => (demo ? createDemoService() : createLiveService()));
+  // ?demo=1 ยังใช้ได้เหมือนเดิม (backward-compat ลิงก์เดิมที่ hardcode ไว้ในหน้าต่าง ๆ)
+  // โดยทำงานร่วมกับ flag กลางของ demo-mode (เข้า demo จากหน้าแรกแล้วก็ใช้ demo service ได้ทันที)
+  const demoFromQuery = new URLSearchParams(location.search).get('demo') === '1';
+  const demoFlag = useDemoMode();
+  const leaveDemo = useExitDemo();
+  const wantDemo = demoFlag || demoFromQuery;
+  const [service, setService] = useState(() => (wantDemo ? createDemoService() : createLiveService()));
   const [session, setSession] = useState(() => (service.demo ? service.session() : null));
   const sessionRef = useRef(null);
   useEffect(() => {
@@ -31,6 +37,18 @@ export function OwnerApp() {
   const navigate = useNavigate();
   // ติดตามค่า Contract Address — ผู้ใช้ตั้งใน /settings แล้วหน้านี้แสดงสถานะใหม่ทันที
   const contractConfig = useContractConfig();
+
+  // flag กลางเปลี่ยนขณะเปิดหน้าค้าง (เข้า/ออก demo จากแถบด้านบนหรือหน้าแรก) → เปลี่ยน service
+  // และเคลียร์ข้อมูลเดิมทั้งหมด กันข้อมูลจำลองปนกับของจริง
+  useEffect(() => {
+    if (Boolean(service.demo) === wantDemo) return;
+    setService(wantDemo ? createDemoService() : createLiveService());
+    setSession(null);
+    setData(emptyData);
+    setConfirmation(null);
+    setTransaction(null);
+    setError('');
+  }, [service, wantDemo]);
 
   const resetForWalletChange = useCallback(async () => {
     if (!service.demo) {
@@ -155,7 +173,10 @@ export function OwnerApp() {
               </strong>
               <span>ข้อมูลจำลองอยู่ใน memory ไม่ใช่ธุรกรรมจริงและไม่มีลิงก์ Etherscan</span>
             </span>
-            <a className="underline" href="/owner">กลับไปโหมดเชื่อมจริง</a>
+            {/* ใช้ useExitDemo — strip ?demo=1 ใน URL ด้วย ไม่งั้น query ชนะ flag ที่เพิ่งลบ */}
+            <button type="button" className="underline" onClick={leaveDemo}>
+              กลับไปโหมดเชื่อมจริง
+            </button>
           </p>
         ) : contractConfig.source === 'none' ? (
           <Notice tone="pending" role="status" className="mt-5">
