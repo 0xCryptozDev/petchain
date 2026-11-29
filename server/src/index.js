@@ -1,7 +1,6 @@
 /**
- * PetChain API — skeleton (scaffold only)
+ * PetChain API — Express + Prisma (Project.md §8, §11)
  * ผู้รับผิดชอบ: kanakarn (branch kanakarn/backend)
- * สเปก endpoint ฉบับเต็ม: Project.md §11
  *
  * หลักการสำคัญ (Project.md §8, §11):
  * - API เตรียมข้อมูล/หลักฐานเท่านั้น — การเปลี่ยนสถานะบน Chain ต้องลงนามผ่าน Wallet
@@ -12,37 +11,96 @@
  */
 const express = require('express');
 const cors = require('cors');
+const { ethers } = require('ethers');
 
-const app = express();
-app.use(cors());
-app.use(express.json());
+const { loadConfig } = require('./config');
+const { getDb } = require('./db');
+const { errorHandler, notFoundHandler } = require('./lib/errors');
+const { ensureStorageDir } = require('./lib/evidence-store');
+const { EventIndexer } = require('./services/indexer');
 
-// --- Health ---
-app.get('/health', (_req, res) => {
-  res.json({ ok: true, chainId: process.env.CHAIN_ID || null, contract: process.env.CONTRACT_ADDRESS || null });
-});
+const authRoutes = require('./routes/auth');
+const petRoutes = require('./routes/pets');
+const vetRoutes = require('./routes/vet');
+const adminRoutes = require('./routes/admin');
+const disputeRoutes = require('./routes/disputes');
+const publicRoutes = require('./routes/public');
+const transactionRoutes = require('./routes/transactions');
 
-// --- Auth (wallet signature, nonce ครั้งเดียว) ---
-// TODO(kanakarn): POST /auth/nonce, POST /auth/verify — ผูก domain + chainId + expiry
-app.post('/auth/nonce', (_req, res) => res.status(501).json({ error: 'not implemented' }));
-app.post('/auth/verify', (_req, res) => res.status(501).json({ error: 'not implemented' }));
+/**
+ * สร้าง express app — แยกจาก listen เพื่อให้ node --test ใช้ได้
+ * @param {object} [overrides] — inject db/provider/indexer สำหรับ test
+ */
+function createApp(overrides = {}) {
+  const config = overrides.config || loadConfig(process.env);
+  const db = overrides.db || getDb();
+  if (!overrides.db) ensureStorageDir(config.storageDir);
 
-// --- Pets ---
-// TODO(kanakarn): POST /pets, GET /pets/me, GET /pets/:id, POST /pets/:id/evidence
-app.post('/pets', (_req, res) => res.status(501).json({ error: 'not implemented' }));
+  // JsonRpcProvider — สร้างเมื่อมี RPC + contract address เท่านั้น
+  let provider = overrides.provider || null;
+  if (!provider && config.rpcUrl && config.contractAddress) {
+    provider = new ethers.JsonRpcProvider(config.rpcUrl, config.chainId, { staticNetwork: true });
+  }
+  let indexer = overrides.indexer || null;
+  if (!indexer && provider && config.contractAddress) {
+    indexer = new EventIndexer({
+      db,
+      provider,
+      chainId: config.chainId,
+      contractAddress: config.contractAddress,
+      deploymentBlock: config.deploymentBlock,
+      confirmations: config.indexConfirmations,
+      reorgWindow: config.indexReorgWindow,
+    });
+  }
+  const ctx = { db, config, provider, indexer };
 
-// --- Vet / Admin / Dispute ---
-// TODO(kanakarn): GET/POST /vet/requests, /admin/requests, /disputes ตาม Project.md §11
+  const app = express();
+  app.use(cors({
+    origin: config.corsOrigin || true, // dev: reflect origin; production: ตั้ง CORS_ORIGIN จำเพาะ
+    credentials: true,
+  }));
+  // evidence อนุญาต 10MB (lib/evidence-store.js MAX_BYTES) — base64 บวม ~1.37x + JSON envelope
+  // จึงตั้ง body limit ให้พอกับไฟล์เต็มขนาด ไม่ให้ express ตัดก่อน validator
+  app.use(express.json({ limit: '16mb' }));
+  // db/config ให้ middleware ทุกตัวเข้าถึงผ่าน req
+  app.use((req, _res, next) => {
+    req.db = db;
+    req.config = config;
+    next();
+  });
 
-// --- Public (ข้อมูลขั้นต่ำ ไม่มีข้อมูลส่วนตัว) ---
-// TODO(kanakarn): GET /public/cards/:petId/:version
-app.get('/public/cards/:petId/:version', (_req, res) => res.status(501).json({ error: 'not implemented' }));
+  // --- Health ---
+  app.get('/health', (_req, res) => {
+    res.json({
+      ok: true,
+      chainId: config.chainId,
+      contract: config.contractAddress || null,
+      indexer: indexer ? 'ready' : 'disabled (no RPC/contract configured)',
+    });
+  });
 
-// --- Transaction status ---
-// TODO(kanakarn): GET /transactions/:hash — อ่าน receipt จริง, sync event idempotent (chainId+txHash+logIndex), รองรับ reorg
-app.get('/transactions/:hash', (_req, res) => res.status(501).json({ error: 'not implemented' }));
+  app.use(authRoutes(ctx));
+  app.use(petRoutes(ctx));
+  app.use(vetRoutes(ctx));
+  app.use(adminRoutes(ctx));
+  app.use(disputeRoutes(ctx));
+  app.use(publicRoutes(ctx));
+  app.use(transactionRoutes(ctx));
 
-const port = process.env.PORT || 3000;
-app.listen(port, () => {
-  console.log(`PetChain API (skeleton) listening on http://localhost:${port}`);
-});
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  return { app, config, db, provider, indexer };
+}
+
+module.exports = { createApp };
+
+if (require.main === module) {
+  const { app, config, indexer } = createApp();
+  const port = config.port;
+  app.listen(port, () => {
+    console.log(`PetChain API listening on http://localhost:${port}`);
+    console.log(`chainId=${config.chainId} contract=${config.contractAddress || '(not set)'}`);
+    console.log(`indexer=${indexer ? 'ready' : 'disabled'}`);
+  });
+}

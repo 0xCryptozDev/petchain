@@ -7,15 +7,19 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "db:migrate": "prisma migrate dev",
+    "db:generate": "node scripts/sync-schema.js && prisma generate --schema prisma/schema.prisma",
+    "db:migrate": "node scripts/sync-schema.js && prisma migrate dev --schema prisma/schema.prisma",
+    "db:push": "node scripts/sync-schema.js && prisma db push --schema prisma/schema.prisma",
     "db:seed": "node prisma/seed.js",
-    "test": "node --test test/"
+    "test": "node scripts/test-setup.js && node --test --test-force-exit --test-concurrency=1 \"test/**/*.test.mjs\"",
+    "posttest": "npm run db:generate"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
     "cors": "^2.8.5",
     "ethers": "^6.13.0",
-    "express": "^4.21.0"
+    "express": "^4.21.0",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "prisma": "^5.22.0"

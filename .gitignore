@@ -18,6 +18,13 @@ cache/
 
 # Prisma
 prisma/*.db
+# copies ที่ scripts สร้างให้ prisma CLI ใช้ — schema จริงอยู่ที่ prisma/schema.prisma (root)
+server/prisma/schema.prisma
+server/prisma/schema.test.prisma
+server/prisma/migrations/
+server/test*.db*
+server/*.db
+server/.test-storage/
 
 # Logs
 *.log
