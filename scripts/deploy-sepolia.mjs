@@ -80,12 +80,12 @@ async function compilePetChain() {
 }
 
 // ---------- helpers ----------
-function isAddress(a) {
+const ZERO_ADDRESS = `0x${'0'.repeat(40)}`;
+// normalize → checksummed address (รับทั้ง checksum/lowercase/uppercase เหมือน ethers.getAddress ที่ UI ใช้)
+// คืน null ถ้า format ไม่ใช่ address
+function normalizeAddress(a) {
   try {
-    viem.isAddress(a);
-    return /^0x[0-9a-fA-F]{40}$/.test(a) && viem.getAddress(a) === a
-      ? viem.getAddress(a)
-      : null;
+    return viem.getAddress(a);
   } catch {
     return null;
   }
@@ -179,8 +179,13 @@ async function main() {
     }
     const list = raw.split(',').map((s) => s.trim());
     const normalized = list.map((a) => {
-      const c = isAddress(a);
+      const c = normalizeAddress(a);
       if (!c) die(`COMMITTEE_ADDRESSES มี address ไม่ถูกต้อง: "${a}"`);
+      if (c.toLowerCase() === ZERO_ADDRESS) {
+        die(
+          `COMMITTEE_ADDRESSES มี zero address (0x0000...0000) — Wallet ไม่ถูกต้อง (UI บล็อก ZeroAddress เช่นเดียวกัน — กรรมการต้องเป็น address wallet จริง)`,
+        );
+      }
       return c;
     });
     if (normalized.length !== 3) {
@@ -318,7 +323,15 @@ async function main() {
   });
   let hash;
   try {
-    hash = await walletClient.sendTransaction({ data: deployData, gas });
+    // +10% headroom เหนือ estimate เพื่อกัน base fee ขยับระหว่างรอ include (convention เดียวกับ balance guard)
+    const gasWithHeadroom = (gas * 110n) / 100n;
+    console.log(
+      `  gas ส่ง: ${gasWithHeadroom} (estimate ${gas} + 10% headroom)`,
+    );
+    hash = await walletClient.sendTransaction({
+      data: deployData,
+      gas: gasWithHeadroom,
+    });
   } catch (err) {
     die(`ส่ง transaction ไม่สำเร็จ: ${err.message}`);
   }
