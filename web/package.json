@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "build": "vite build && node scripts/smoke-dist.mjs",
+    "preview": "vite preview",
+    "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
     "ethers": "^6.13.0",

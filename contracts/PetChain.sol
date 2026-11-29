@@ -8,7 +8,8 @@ import "@openzeppelin/contracts/access/AccessControl.sol";
  * @notice ทะเบียนตัวตนและการถือทะเบียนสัตว์เลี้ยงบน Sepolia (ต้นแบบนักศึกษา)
  *         เก็บเฉพาะ digest และรหัสอ้างอิง — ห้ามเก็บเลขชิปดิบหรือข้อมูลส่วนตัวบน Chain
  *         สเปกฉบับเต็ม: Project.md §4–§9
- *         ⚠️ ยังไม่ผ่านการ compile/test จริง — ต้อง compile และทดสอบบน Remix VM ก่อน deploy
+ *         ทดสอบด้วย automated harness ที่ test/contracts/ (ครอบ T01–T24 จาก remix-testplan.md
+ *         + edge cases) — รันด้วย `npm test` ใน test/contracts/ (solc-js + local pure-JS EVM)
  */
 contract PetChain is AccessControl {
     // ---------- Roles ----------
@@ -369,13 +370,17 @@ contract PetChain is AccessControl {
     function _executeResolution(ResolutionProposal storage p) internal {
         Dispute storage d = disputes[p.disputeId];
         Pet storage pet = pets[d.petId];
+        // ยังมี dispute อื่นของทะเบียนเดียวกันที่ UnderReview ค้างอยู่ => ห้ามปลดสถานะ Disputed
+        // ไม่เช่นนั้น resolve เรื่องแรกแล้วทะเบียน "ปลดล็อก" ทั้งที่อีกเรื่องยัง frozen (Invariant Project.md §9)
+        bool othersActive = _hasActiveDispute(d.petId, p.disputeId);
         if (p.outcome == ResolutionOutcome.ChangeHolder) {
             _cancelPendingTransfer(d.petId);
             pet.holder = d.claimant;
-            pet.ownership = OwnershipStatus.Verified;
+            if (!othersActive) pet.ownership = OwnershipStatus.Verified;
             unchecked { pet.cardVersion += 1; } // บัตรเดิม Superseded
         } else if (p.outcome == ResolutionOutcome.RejectClaim) {
-            pet.ownership = d.prevOwnership; // คืนสถานะก่อนข้อพิพาท (ไม่ใช่ Verified หากไม่เคยรับรอง)
+            // คืนสถานะก่อนข้อพิพาท (ไม่ใช่ Verified หากไม่เคยรับรอง) — เฉพาะเมื่อไม่มีเรื่องอื่นค้างพิจารณา
+            if (!othersActive) pet.ownership = d.prevOwnership;
         } else {
             // MarkUnresolved — หลักฐานไม่พอ ห้ามเดาเจ้าของ: คงระงับการโอนต่อไป
             pet.ownership = OwnershipStatus.Disputed;
@@ -532,6 +537,19 @@ contract PetChain is AccessControl {
         if (pet.registration != RegistrationStatus.Active) revert InvalidStatus(petId, "registration not active");
         if (pet.lost == LostStatus.Missing) revert InvalidStatus(petId, "pet missing");
         if (pet.ownership == OwnershipStatus.Disputed) revert InvalidStatus(petId, "ownership disputed");
+    }
+
+    /// @dev ตรวจว่าทะเบียนนี้มี dispute "อื่น" (ไม่นับตัวที่กำลัง resolve) ที่ยัง UnderReview ค้างอยู่หรือไม่
+    ///      วนจาก 1..disputeCount — เหมาะกับ prototype (จำนวน dispute ต่อทะเบียนต่ำ)
+    function _hasActiveDispute(uint256 petId, uint256 exceptDisputeId) internal view returns (bool) {
+        for (uint256 i = 1; i <= disputeCount; ++i) {
+            Dispute storage other = disputes[i];
+            if (other.exists && other.petId == petId && i != exceptDisputeId
+                && other.status == DisputeStatus.UnderReview) {
+                return true;
+            }
+        }
+        return false;
     }
 
     function _cancelPendingTransfer(uint256 petId) internal {

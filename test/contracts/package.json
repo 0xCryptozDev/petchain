@@ -1,0 +1,20 @@
+{
+  "name": "petchain-contract-tests",
+  "private": true,
+  "type": "module",
+  "description": "Automated harness for contracts/PetChain.sol (T01-T24 from remix-testplan.md) \u2014 runs on a local pure-JS EVM, no Remix needed",
+  "scripts": {
+    "test": "node --test *.test.mjs"
+  },
+  "devDependencies": {
+    "@ethereumjs/block": "5.3.0",
+    "@ethereumjs/util": "9.1.0",
+    "@ethereumjs/vm": "7.2.1",
+    "@openzeppelin/contracts": "5.1.0",
+    "solc": "0.8.28",
+    "viem": "2.21.48"
+  },
+  "overrides": {
+    "@ethereumjs/statemanager": "2.3.0"
+  }
+}
