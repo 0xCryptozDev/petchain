@@ -188,7 +188,7 @@ export function VerifyPage() {
         <Notice tone="pending" role="status" className="mt-4">
           ยังไม่ได้ตั้งค่า Contract Address — ไปที่{' '}
           <Link className="font-medium underline" to="/settings">หน้า "ตั้งค่าระบบ"</Link>{' '}
-          แล้ววาง address จากการ deploy (Remix หรือหน้า Deploy) ก่อนตรวจสอบ
+          แล้ววาง address จากการ deploy (Remix IDE หรือ script deploy) ก่อนตรวจสอบ
         </Notice>
       )}
 
