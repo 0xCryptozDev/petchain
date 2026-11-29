@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { pcId, STATUS_LABELS, STATUS_TONES, shortAddress, transferBlockReason, transferExpiry } from '../shared/registry-format';
 import { StatusChip } from '../shared/StatusChip';
+import { EmptyState, Icon, Notice, PrimaryButton, SecondaryButton } from '../shared/warmcare';
 
 function useOwner() {
   return useOutletContext();
@@ -23,30 +24,52 @@ function cardLine(pet) {
   return <p className="text-sm">บัตรรุ่นที่ <span className="tabular-nums">{pet.cardVersion}</span> ใช้งานได้</p>;
 }
 
+function sectionTitle({ title, count }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 className="text-xl font-semibold">{title}{count != null && ` (${count})`}</h2>
+    </div>
+  );
+}
+
 /* ---------- สัตว์ของฉัน ---------- */
 export function Dashboard() {
-  const { data, session, busy, submit } = useOwner();
+  const { data, session, busy, submit, loading } = useOwner();
+  // OwnerApp แสดง LoadingBlock ควบ Outlet อยู่แล้ว — หน้าลูกงดแสดง empty state ลวงขณะโหลด
+  if (loading) return null;
   if (!session)
     return (
-      <p className="mt-8 rounded-2xl border border-line bg-surface px-6 py-8 text-sm text-muted">
+      <EmptyState icon="shield" title="ยังไม่เชื่อม Wallet" className="mt-6">
         เชื่อม Wallet ด้านบนเพื่อดูทะเบียนที่คุณถืออยู่ ระบบค้นจาก event บน Chain โดยตรง
-      </p>
+      </EmptyState>
     );
   return (
     <div className="mt-6 space-y-8">
       <IncomingTransfers />
       <section aria-label="รายการสัตว์ของฉัน">
-        <h2 className="text-xl font-semibold">รายการสัตว์ของฉัน ({data.pets.length})</h2>
+        {sectionTitle({ title: 'รายการสัตว์ของฉัน', count: data.pets.length })}
         {data.pets.length === 0 ? (
-          <p className="mt-3 rounded-2xl border border-line bg-surface px-6 py-8 text-sm text-muted">
-            ยังไม่มีทะเบียนที่ถือโดย Wallet นี้ — <Link className="underline" to="register">ยื่นลงทะเบียนใหม่</Link> หรือรับโอนจากเจ้าของเดิม
-          </p>
+          <EmptyState icon="paw" title="ยังไม่มีทะเบียนที่ถือโดย Wallet นี้" className="mt-3"
+            action={
+              <Link
+                to="register"
+                className="mt-1 inline-flex min-h-9 items-center rounded-[10px] bg-action px-3 text-[13px] font-medium text-white no-underline hover:bg-action-deep"
+              >
+                ยื่นลงทะเบียนใหม่
+              </Link>
+            }
+          >
+            ยื่นลงทะเบียนใหม่ หรือรับโอนจากเจ้าของเดิม เมื่อมีทะเบียน รายการจะแสดงที่นี่
+          </EmptyState>
         ) : (
           <ul className="mt-3 space-y-3">
             {data.pets.map((pet) => (
-              <li key={pet.id} className="rounded-2xl border border-line bg-surface p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <Link to={`pet/${pet.id}`} className="text-lg font-semibold text-action-deep underline-offset-4 hover:underline">
+              <li key={pet.id} className="pc-card p-5 transition-colors hover:border-control hover:bg-[#fffdfa]">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <span aria-hidden="true" className="pc-initial">
+                    <Icon name="paw" />
+                  </span>
+                  <Link to={`pet/${pet.id}`} className="min-w-0 flex-1 text-lg font-semibold text-action-deep underline-offset-4 hover:underline">
                     {pcId(pet.id)}
                   </Link>
                   <span className="text-xs text-muted">
@@ -56,7 +79,7 @@ export function Dashboard() {
                 <div className="mt-3">{petChips(pet)}</div>
                 <div className="mt-3">{cardLine(pet)}</div>
                 {pet.transfer.status === 'Pending' && (
-                  <p className="mt-3 rounded-lg bg-[#faf3e2] px-4 py-3 text-sm text-[#876322]">
+                  <Notice tone="pending" className="mt-3">
                     มีคำขอโอนที่รอ {shortAddress(pet.transfer.recipient)} ยืนยัน · {transferExpiry(pet.transfer.expiry).label}
                     <button
                       className="ml-2 underline"
@@ -70,7 +93,7 @@ export function Dashboard() {
                     >
                       ยกเลิกคำขอโอน
                     </button>
-                  </p>
+                  </Notice>
                 )}
               </li>
             ))}
@@ -86,20 +109,19 @@ function IncomingTransfers() {
   if (data.incoming.length === 0) return null;
   return (
     <section aria-label="คำขอโอนที่รอฉันยืนยัน">
-      <h2 className="text-xl font-semibold">คำขอโอนที่รอฉันยืนยัน ({data.incoming.length})</h2>
+      {sectionTitle({ title: 'คำขอโอนที่รอฉันยืนยัน', count: data.incoming.length })}
       <ul className="mt-3 space-y-3">
         {data.incoming.map((pet) => (
           <li key={pet.id} className="rounded-2xl border border-[#c6d9cc] bg-[#f2f7f3] p-5">
-            <p className="text-sm">
+            <p className="text-sm leading-6">
               ทะเบียน {pcId(pet.id)} จาก <code>{shortAddress(pet.holder)}</code> · {transferExpiry(pet.transfer.expiry).label}
             </p>
-            <p className="mt-2 text-sm text-muted">
+            <p className="mt-2 text-sm leading-6 text-muted">
               การยืนยันจะเปลี่ยนผู้ถือทะเบียนเป็นคุณและเพิ่มรุ่นบัตร (รุ่นเดิมกลายเป็น Superseded)
               ไม่ถือเป็นการส่งมอบสัตว์จริงหรือกรรมสิทธิ์ตามกฎหมาย
             </p>
             <div className="mt-3 flex flex-wrap gap-3">
-              <button
-                className="inline-flex min-h-11 items-center rounded-[10px] border border-transparent bg-action px-4 py-2.5 text-sm font-medium text-white hover:bg-action-deep"
+              <PrimaryButton
                 disabled={busy}
                 onClick={() =>
                   submit('acceptTransfer', { id: pet.id }, `รับโอนทะเบียน ${pcId(pet.id)}`, [
@@ -109,7 +131,7 @@ function IncomingTransfers() {
                 }
               >
                 ยืนยันรับโอน
-              </button>
+              </PrimaryButton>
             </div>
           </li>
         ))}
@@ -126,7 +148,7 @@ export function RegisterPetPage() {
   const set = (patch) => setForm((previous) => ({ ...previous, ...patch }));
   return (
     <form
-      className="mt-6 rounded-2xl border border-line bg-surface p-6"
+      className="pc-card mt-6 p-6"
       onSubmit={(e) => {
         e.preventDefault();
         if (!form.name.trim() || !form.species.trim()) {
@@ -146,8 +168,8 @@ export function RegisterPetPage() {
         );
       }}
     >
-      <h2 className="text-xl font-semibold">ยื่นลงทะเบียนสัตว์เลี้ยงใหม่</h2>
-      <p className="mt-2 max-w-[65ch] text-sm text-muted">
+      <h2 className="!mt-0 text-xl font-semibold">ยื่นลงทะเบียนสัตว์เลี้ยงใหม่</h2>
+      <p className="mt-2 max-w-[65ch] text-sm leading-6 text-muted">
         ข้อมูลโปรไฟล์เก็บฝั่งระบบ (off-chain) Chain เก็บเฉพาะ digest ที่เตรียมโดย API พร้อม nonce
         สัตว์ไม่มีชิปจะได้ทะเบียนชั่วคราวและยังไม่ออกบัตรเต็มรูปแบบ
       </p>
@@ -158,16 +180,14 @@ export function RegisterPetPage() {
         <Field label="สี/ตำหนิ" value={form.note} onChange={(note) => set({ note })} />
       </div>
       {formError && (
-        <p role="alert" className="mt-4 rounded-lg border border-[#e7cbc2] bg-[#fdf1ed] px-4 py-3 text-sm text-[#9a4e37]">
+        <Notice tone="negative" role="alert" className="mt-4">
           {formError}
-        </p>
+        </Notice>
       )}
-      <button
-        type="submit"
-        className="mt-5 inline-flex min-h-11 items-center rounded-[10px] border border-transparent bg-action px-4 py-2.5 text-sm font-medium text-white hover:bg-action-deep"
-      >
+      <PrimaryButton type="submit" className="mt-5">
+        <Icon name="file" className="h-4 w-4" />
         ยื่นคำขอลงทะเบียน
-      </button>
+      </PrimaryButton>
       {!service.demo && (
         <p className="mt-3 text-sm text-muted">
           ขั้นนี้ต้องเชื่อม API ของระบบ (POST /pets) เพื่อออก digest หาก API ยังไม่พร้อมจะแจ้งข้อผิดพลาดโดยไม่มีการลงนาม
@@ -187,7 +207,7 @@ function Field({ label, value, onChange, required = false }) {
       <input
         id={id}
         type="text"
-        className="mt-1 min-h-11 w-full rounded-[10px] border border-control bg-[#fffaf4] px-3 text-sm"
+        className="mt-1.5 min-h-11 w-full rounded-[10px] border border-control bg-[#fffaf4] px-3 text-sm"
         value={value}
         required={required}
         onChange={(e) => onChange(e.target.value)}
@@ -198,34 +218,56 @@ function Field({ label, value, onChange, required = false }) {
 
 /* ---------- รายละเอียดทะเบียน ---------- */
 export function PetDetailPage() {
-  const { data, busy, submit, service } = useOwner();
+  const { data, busy, submit, service, loading } = useOwner();
   const { id } = useParams();
   const pet = [...data.pets, ...data.incoming].find((p) => p.id === id);
+  // ก่อน branch ไม่พบทะเบียน — ระหว่างโหลดข้อมูลยังไม่สรุปไม่ได้ (OwnerApp แสดง skeleton ให้แล้ว)
+  if (loading) return null;
   if (!pet) {
     return (
-      <div className="mt-8 rounded-2xl border border-line bg-surface px-6 py-8 text-sm text-muted">
-        ไม่พบทะเบียนนี้ในรายการของคุณ — <Link className="underline" to="/owner">กลับไปรายการสัตว์ของฉัน</Link>
-      </div>
+      <EmptyState icon="search" title="ไม่พบทะเบียนนี้ในรายการของคุณ" className="mt-6"
+        action={
+          <Link
+            to="/owner"
+            className="mt-1 inline-flex min-h-9 items-center rounded-[10px] border border-line bg-white px-3 text-[13px] font-medium text-ink no-underline hover:bg-[#faf3ea]"
+          >
+            กลับไปรายการสัตว์ของฉัน
+          </Link>
+        }
+      >
+        ทะเบียนนี้ไม่ได้ถือโดย Wallet ที่เชื่อมอยู่ หรือรหัสไม่ตรงกับรายการที่โหลดไว้
+      </EmptyState>
     );
   }
   const blockedReason = transferBlockReason(pet);
   const expiry = transferExpiry(pet.transfer.expiry);
   return (
     <article className="mt-6 space-y-6">
-      <section className="rounded-2xl border border-line bg-surface p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold">{pcId(pet.id)}</h2>
-          {pet.transfer.pendingForMe && <StatusChip label="รอฉันยืนยันรับโอน" tone="pending" />}
+      {/* หัวทะเบียน — รูปทรงเดียวกับ pc-registry-header ของ admin */}
+      <section className="pc-card p-6">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span aria-hidden="true" className="pc-mark">
+            <Icon name="paw" />
+          </span>
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 className="!my-0 !text-[27px] !font-semibold">{pcId(pet.id)}</h2>
+            <span className="text-xs text-muted">ทะเบียนสัตว์เลี้ยงบน Sepolia</span>
+          </div>
+          {pet.transfer.pendingForMe && (
+            <span className="ml-auto">
+              <StatusChip label="รอฉันยืนยันรับโอน" tone="pending" />
+            </span>
+          )}
         </div>
-        <div className="mt-3">{petChips(pet)}</div>
+        <div className="mt-4">{petChips(pet)}</div>
         <div className="mt-3">{cardLine(pet)}</div>
         <dl className="mt-5 grid gap-x-6 gap-y-3 border-t border-line pt-4 sm:grid-cols-2">
           <div>
-            <dt className="text-xs text-muted">ผู้ถือทะเบียน</dt>
+            <dt className="mb-1 text-xs text-muted">ผู้ถือทะเบียน</dt>
             <dd><code>{shortAddress(pet.holder)}</code></dd>
           </div>
           <div>
-            <dt className="text-xs text-muted">คำขอโอนล่าสุด</dt>
+            <dt className="mb-1 text-xs text-muted">คำขอโอนล่าสุด</dt>
             <dd className="text-sm">
               {pet.transfer.status === 'None'
                 ? 'ไม่มีรายการ'
@@ -248,10 +290,10 @@ function TransferSection({ pet, blockedReason, busy, submit }) {
   const [formError, setFormError] = useState('');
   const pending = pet.transfer.status === 'Pending';
   return (
-    <section className="rounded-2xl border border-line bg-surface p-6" aria-label="โอนทะเบียน">
+    <section className="pc-card p-6" aria-label="โอนทะเบียน">
       <h3 className="!mt-0 text-base font-semibold">โอนทะเบียนให้ผู้ใหม่</h3>
       {pending ? (
-        <div className="mt-3 rounded-lg bg-[#faf3e2] px-4 py-3 text-sm text-[#876322]">
+        <Notice tone="pending" className="mt-3">
           คำขอโอนรอผู้รับ {shortAddress(pet.transfer.recipient)} ยืนยัน · {transferExpiry(pet.transfer.expiry).label}
           <button
             className="ml-2 underline"
@@ -264,9 +306,9 @@ function TransferSection({ pet, blockedReason, busy, submit }) {
           >
             ยกเลิกคำขอโอน
           </button>
-        </div>
+        </Notice>
       ) : blockedReason ? (
-        <p className="mt-3 rounded-lg bg-[#fdf1ed] px-4 py-3 text-sm text-[#9a4e37]">{blockedReason}</p>
+        <Notice tone="negative" className="mt-3">{blockedReason}</Notice>
       ) : (
         <form
           className="mt-3 space-y-4"
@@ -295,7 +337,7 @@ function TransferSection({ pet, blockedReason, busy, submit }) {
               <input
                 id="recipient"
                 type="text"
-                className="mt-1 min-h-11 w-full rounded-[10px] border border-control bg-[#fffaf4] px-3 font-mono text-xs"
+                className="mt-1.5 min-h-11 w-full rounded-[10px] border border-control bg-[#fffaf4] px-3 font-mono text-xs"
                 value={recipient}
                 placeholder="0x…"
                 aria-invalid={Boolean(formError)}
@@ -307,24 +349,18 @@ function TransferSection({ pet, blockedReason, busy, submit }) {
               <input
                 id="expiry"
                 type="datetime-local"
-                className="mt-1 min-h-11 w-full rounded-[10px] border border-control bg-[#fffaf4] px-3 text-sm"
+                className="mt-1.5 min-h-11 w-full rounded-[10px] border border-control bg-[#fffaf4] px-3 text-sm"
                 value={expiry}
                 onChange={(e) => setExpiry(e.target.value)}
               />
             </div>
           </div>
           {formError && (
-            <p role="alert" className="rounded-lg border border-[#e7cbc2] bg-[#fdf1ed] px-4 py-3 text-sm text-[#9a4e37]">
-              {formError}
-            </p>
+            <Notice tone="negative" role="alert">{formError}</Notice>
           )}
-          <button
-            type="submit"
-            className="inline-flex min-h-11 items-center rounded-[10px] border border-transparent bg-action px-4 py-2.5 text-sm font-medium text-white hover:bg-action-deep"
-            disabled={busy}
-          >
+          <PrimaryButton type="submit" disabled={busy}>
             สร้างคำขอโอน
-          </button>
+          </PrimaryButton>
         </form>
       )}
     </section>
@@ -333,15 +369,15 @@ function TransferSection({ pet, blockedReason, busy, submit }) {
 
 function LostFoundSection({ pet, busy, submit }) {
   return (
-    <section className="rounded-2xl border border-line bg-surface p-6" aria-label="สัตว์หาย">
+    <section className="pc-card p-6" aria-label="สัตว์หาย">
       <h3 className="!mt-0 text-base font-semibold">สัตว์หาย / พบสัตว์</h3>
       {pet.lost === 'Missing' ? (
         <>
-          <p className="mt-3 rounded-lg bg-[#fdf1ed] px-4 py-3 text-sm text-[#9a4e37]">
+          <Notice tone="negative" className="mt-3">
             ทะเบียนนี้อยู่ในสถานะสัตว์หาย — การโอนถูกระงับ ผู้พบสัตว์ติดต่อคุณผ่านระบบ
-          </p>
-          <button
-            className="mt-3 inline-flex min-h-11 items-center rounded-[10px] border border-line bg-white px-4 py-2.5 text-sm font-medium hover:bg-[#faf3ea]"
+          </Notice>
+          <SecondaryButton
+            className="mt-3"
             disabled={busy}
             onClick={() =>
               submit('reportFound', { id: pet.id }, `ยืนยันพบสัตว์ ${pcId(pet.id)}`, [
@@ -350,15 +386,15 @@ function LostFoundSection({ pet, busy, submit }) {
             }
           >
             ยืนยันพบสัตว์แล้ว
-          </button>
+          </SecondaryButton>
         </>
       ) : (
         <>
-          <p className="mt-3 text-sm text-muted">
+          <p className="mt-3 text-sm leading-6 text-muted">
             แจ้งหายเพื่อระงับการโอนชั่วคราว คำขอโอนที่รออยู่จะถูกยกเลิกตามกฎของ Contract
           </p>
-          <button
-            className="mt-3 inline-flex min-h-11 items-center rounded-[10px] border border-transparent bg-action px-4 py-2.5 text-sm font-medium text-white hover:bg-action-deep"
+          <PrimaryButton
+            className="mt-3"
             disabled={busy}
             onClick={() =>
               submit('reportMissing', { id: pet.id }, `แจ้งสัตว์หาย ${pcId(pet.id)}`, [
@@ -368,7 +404,7 @@ function LostFoundSection({ pet, busy, submit }) {
             }
           >
             แจ้งว่าสัตว์หาย
-          </button>
+          </PrimaryButton>
         </>
       )}
     </section>
@@ -379,9 +415,9 @@ function DisputeSection({ pet, busy, submit, service }) {
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState('');
   return (
-    <section className="rounded-2xl border border-line bg-surface p-6" aria-label="ยื่นข้อพิพาท">
+    <section className="pc-card p-6" aria-label="ยื่นข้อพิพาท">
       <h3 className="!mt-0 text-base font-semibold">ยื่นข้อพิพาทสำหรับทะเบียนนี้</h3>
-      <p className="mt-2 text-sm text-muted">
+      <p className="mt-2 text-sm leading-6 text-muted">
         ผู้ร้องส่งหลักฐานผ่านระบบ Reviewer คัดกรองก่อนระงับทะเบียน และคณะกรรมการตัดสิน 2 ใน 3
         การยื่นข้อพิพาทไม่ freeze ทะเบียนทันที และไม่ใช่การฟ้องศาล
       </p>
@@ -403,24 +439,18 @@ function DisputeSection({ pet, busy, submit, service }) {
         <label className="block text-sm font-medium" htmlFor="dispute-notes">เหตุผลและหลักฐานที่จะแนบ (เก็บ off-chain)</label>
         <textarea
           id="dispute-notes"
-          className="mt-1 min-h-24 w-full rounded-[10px] border border-control bg-[#fffdfa] px-4 py-3 text-sm"
+          className="mt-1.5 min-h-24 w-full rounded-[10px] border border-control bg-[#fffdfa] px-4 py-3 text-sm"
           value={notes}
           maxLength={2000}
           aria-invalid={Boolean(formError)}
           onChange={(e) => setNotes(e.target.value)}
         />
         {formError && (
-          <p role="alert" className="mt-2 rounded-lg border border-[#e7cbc2] bg-[#fdf1ed] px-4 py-3 text-sm text-[#9a4e37]">
-            {formError}
-          </p>
+          <Notice tone="negative" role="alert" className="mt-2">{formError}</Notice>
         )}
-        <button
-          type="submit"
-          className="mt-3 inline-flex min-h-11 items-center rounded-[10px] border border-line bg-white px-4 py-2.5 text-sm font-medium hover:bg-[#faf3ea]"
-          disabled={busy}
-        >
+        <SecondaryButton type="submit" className="mt-3" disabled={busy}>
           ยื่นข้อพิพาท
-        </button>
+        </SecondaryButton>
         {!service.demo && (
           <p className="mt-2 text-sm text-muted">ขั้นนี้ต้องเชื่อม API (POST /disputes) เพื่อเตรียม evidence digest</p>
         )}
@@ -431,24 +461,26 @@ function DisputeSection({ pet, busy, submit, service }) {
 
 /* ---------- ข้อพิพาทของฉัน ---------- */
 export function DisputesPage() {
-  const { data, session } = useOwner();
+  const { data, session, loading } = useOwner();
+  // กัน empty state ลวงขณะโหลด — OwnerApp แสดง LoadingBlock ควบ Outlet อยู่แล้ว
+  if (loading) return null;
   if (!session)
     return (
-      <p className="mt-8 rounded-2xl border border-line bg-surface px-6 py-8 text-sm text-muted">
+      <EmptyState icon="shield" title="ยังไม่เชื่อม Wallet" className="mt-6">
         เชื่อม Wallet ด้านบนเพื่อดูข้อพิพาทที่คุณยื่นไว้
-      </p>
+      </EmptyState>
     );
   return (
     <section className="mt-6" aria-label="ข้อพิพาทของฉัน">
-      <h2 className="text-xl font-semibold">ข้อพิพาทของฉัน ({data.disputes.length})</h2>
+      {sectionTitle({ title: 'ข้อพิพาทของฉัน', count: data.disputes.length })}
       {data.disputes.length === 0 ? (
-        <p className="mt-3 rounded-2xl border border-line bg-surface px-6 py-8 text-sm text-muted">
-          ยังไม่มีข้อพิพาทที่คุณยื่น — ยื่นได้จากหน้ารายละเอียดทะเบียน
-        </p>
+        <EmptyState icon="dispute" title="ยังไม่มีข้อพิพาทที่คุณยื่น" className="mt-3">
+          ยื่นได้จากหน้ารายละเอียดทะเบียน เมื่อมีคำร้อง รายการจะแสดงที่นี่
+        </EmptyState>
       ) : (
         <ul className="mt-3 space-y-3">
           {data.disputes.map((d) => (
-            <li key={d.id} className="rounded-2xl border border-line bg-surface p-5">
+            <li key={d.id} className="pc-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="font-medium">
                   คำร้องที่ {d.id} · ทะเบียน{' '}
@@ -459,9 +491,9 @@ export function DisputesPage() {
                 <StatusChip label={STATUS_LABELS[d.status] || d.status} tone={STATUS_TONES[d.status]} />
               </div>
               {d.frozen && (
-                <p className="mt-3 rounded-lg bg-[#fdf1ed] px-4 py-3 text-sm text-[#9a4e37]">
+                <Notice tone="negative" className="mt-3">
                   ทะเบียนถูกระงับชั่วคราวระหว่างผู้ตรวจสอบพิจารณาคำร้อง
-                </p>
+                </Notice>
               )}
             </li>
           ))}

@@ -1,4 +1,5 @@
-const toneClass = {
+/** พาเลตตโทนสถานะ — ฉบับเดียวของระบบ (StatusChip และ Notice ใน warmcare.jsx ใช้ร่วมกัน) */
+export const toneClass = {
   positive: 'border-[#c6d9cc] bg-[#f2f7f3] text-[#356a47]',
   negative: 'border-[#e7cbc2] bg-[#fdf1ed] text-[#9a4e37]',
   pending: 'border-[#e9dcc0] bg-[#faf3e2] text-[#876322]',
