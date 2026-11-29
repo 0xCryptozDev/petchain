@@ -13,6 +13,7 @@ import {
 import { ABI } from './owner-abi';
 import { confirmTransaction } from '../admin/transaction';
 import { enumName } from '../shared/registry-format';
+import { authenticate } from './auth-handshake';
 
 const events = {
   registerPet: 'PetRegistered',
@@ -47,6 +48,7 @@ export function createLiveService({
   address = import.meta.env.VITE_CONTRACT_ADDRESS,
 } = {}) {
   let current = null;
+  let pendingAccount = null; // ระหว่าง SIWE handshake ยังไม่มี session — เทียบกับบัญชีที่กำลังเชื่อมแทน
   let provider;
   let contract;
   let revision = 0;
@@ -81,10 +83,11 @@ export function createLiveService({
   async function checkWalletUnchanged(started) {
     const chain = await window.ethereum.request({ method: 'eth_chainId' });
     const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+    const identity = current?.account ?? pendingAccount;
     if (
       started !== revision ||
       BigInt(chain) !== BigInt(SEPOLIA_CHAIN_ID) ||
-      accounts[0]?.toLowerCase() !== current?.account?.toLowerCase()
+      accounts[0]?.toLowerCase() !== identity?.toLowerCase()
     )
       throw new Error('Wallet หรือเครือข่ายเปลี่ยนแล้ว กรุณาเชื่อมต่อใหม่');
   }
@@ -97,7 +100,6 @@ export function createLiveService({
       id: id_,
       holder: state.holder,
       cardVersion: Number(state.cardVersion),
-      registeredAt: Number(state.registeredAt ?? 0),
       transfer: {
         recipient: transfer.recipient === ZeroAddress ? null : transfer.recipient,
         expiry: Number(transfer.expiry),
@@ -124,6 +126,8 @@ export function createLiveService({
     },
     async connect() {
       revision++;
+      current = null;
+      csrfToken = undefined;
       if (!window.ethereum)
         throw new Error('ไม่พบ MetaMask กรุณาติดตั้งก่อนเชื่อมต่อ');
       if (!isAddress(address) || address === ZeroAddress)
@@ -136,12 +140,42 @@ export function createLiveService({
       const signer = await provider.getSigner();
       contract = getContract(address, ABI, signer);
       const account = await signer.getAddress();
+      const started = revision;
+      pendingAccount = account;
+      try {
+        // SIWE session แบบเดียวกับ admin — backend ยืนยันลายเซ็น/nonce และออก session cookie เอง
+        csrfToken = await authenticate({
+          account,
+          chainId: SEPOLIA_CHAIN_ID,
+          domain: location.host,
+          origin: location.origin,
+          requestNonce: (body) => request('/auth/nonce', body),
+          signMessage: (message) => signer.signMessage(message),
+          requestVerify: (body) => request('/auth/verify', body),
+          isUnchanged: async () => {
+            try {
+              await checkWalletUnchanged(started);
+              return true;
+            } catch {
+              return false;
+            }
+          },
+        });
+      } finally {
+        pendingAccount = null;
+      }
+      if (started !== revision)
+        throw new Error('Wallet เปลี่ยนระหว่างเชื่อมต่อ กรุณาลองใหม่');
       current = { account, chainId: SEPOLIA_CHAIN_ID };
       return { ...current };
     },
     async load() {
       const started = revision;
       if (!current) throw new Error('กรุณาเชื่อม Wallet ก่อน');
+      if (!fromBlock)
+        throw new Error(
+          'ยังไม่ได้ตั้งค่า VITE_DEPLOYMENT_BLOCK (block ที่ deploy Contract จริง) — ระบบจะไม่สแกน event จาก block 0 ของ Sepolia กรุณาตั้งค่าตาม deployment manifest',
+        );
       await checkWalletUnchanged(started);
       const account = current.account.toLowerCase();
       // ทะเบียนของฉัน = จาก PetRegistered + TransferAccepted แล้วกรอง holder ปัจจุบัน

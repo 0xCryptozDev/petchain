@@ -44,7 +44,8 @@ export async function switchToSepolia() {
       params: [{ chainId: SEPOLIA_CHAIN_ID_HEX }],
     });
   } catch (err) {
-    if (err.code === 4902) {
+    // บาง wallet ครอบ 4902 (unrecognized chain) ไว้ใน -32603 (internal error) — ลองเพิ่ม chain ตาม
+    if (err.code === 4902 || err.code === -32603) {
       try {
         await window.ethereum.request({
           method: 'wallet_addEthereumChain',

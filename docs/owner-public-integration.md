@@ -45,30 +45,35 @@ Routes ของ web หลัก (`web/src/App.jsx`):
 
 | Endpoint | เรียกเมื่อ | Response ที่ frontend อ่าน |
 |---|---|---|
-| `POST /pets` | กดยื่นลงทะเบียน (หลัง login SIWE) | `{profileDigest}` — นำไป sign `registerPet(profileDigest)` |
+| `POST /auth/nonce` | เชื่อม Wallet | `{nonce, message}` — SIWE ตาม handoff ของ rattanapon |
+| `POST /auth/verify` | หลังลงนาม | `{csrfToken}` + HttpOnly session cookie |
+| `POST /pets` | กดยื่นลงทะเบียน (มี session แล้ว) | `{profileDigest}` — นำไป sign `registerPet(profileDigest)` |
 | `POST /disputes` | ยื่นข้อพิพาท | `{evidenceDigest}` — นำไป sign `openDispute(petId, evidenceDigest)` |
 
+- เชื่อม Wallet ทำ SIWE handshake แบบเดียวกับ admin ผ่าน `features/owner/auth-handshake.js` (pure + DI, เทสต์ด้วย mock ใน `web/test/auth-handshake.test.js`) — **ยังไม่ได้เทสต์กับ backend จริง** เพราะ `/auth/*` ยัง 501 ต้องเทสต์ซ้ำเมื่อ kanakarn merge
 - `GET /pets/me` ยังไม่เรียก — หน้า Owner อ่านสถานะจาก Chain ตรง ข้อมูลโปรไฟล์ (ชื่อ ฯลฯ) ยังไม่แสดงจนกว่า API พร้อม
 - Digest ต้องมาจาก API เท่านั้น frontend ปฏิเสธค่า `0x000…0` หรือรูปแบบผิด (`requireDigest`)
-- Auth ใช้ SIWE + CSRF เดียวกับ handoff ของ rattanapon (`docs/vet-admin-integration.md`)
+- หน้า Owner (live) ต้องตั้ง `VITE_DEPLOYMENT_BLOCK` — ระบบปฏิเสธสแกน event จาก block 0 ของ Sepolia
 
 ## สาธารณะ `/verify`
 
 - QR ชี้ `https://<host>/verify?pet=<petId>&v=<cardVersion>` (สร้างด้วย `buildVerifyUrl` ใน `features/public/verify-token.js`)
 - อ่าน `getCardStatus(petId)` + `getPet(petId)` ผ่าน `JsonRpcProvider` — แสดงสถานะบัตร รุ่นบัตร สถานะทะเบียน สัตว์หาย การยืนยันตัวสัตว์; ไม่แสดง wallet ผู้ถือ ชื่อ หรือชิป
 - ทะเบียนที่ยังไม่มีบัตร (status 3) ไม่อ่านรายละเอียดเพิ่ม — ลดข้อมูลที่เปิดเผย
+- กรณี revert จาก RPC ใช้ข้อความเป็นกลาง "ตรวจสอบไม่สำเร็จ" ไม่สรุปว่าทะเบียนไม่มีจริง
 - ข้อความกำกับหน้าเสมอ: QR คัดลอกได้ไม่ยืนยันตัวสัตว์ ต้องอ่านชิปจริงเมื่อจำเป็น (Project.md §7.2)
 
-## ผลทดสอบจริง (2026-11-30)
+## ผลทดสอบจริง (2026-11-30, หลังแก้ cryptoz-review)
 
-- `npm test` — node --test 26 tests, 26 pass, 0 fail (verify-token, registry-format, wallet-errors)
-- `npm run build` — vite build ผ่าน, 212 modules, 1.06s
-- admin standalone build — vite build ผ่าน, 715ms
-- Smoke test ด้วย `vite preview` — `/`, `/verify`, `/owner`, `/owner?demo=1`, `/admin`, `/vet` ทุก route 200
+- `npm test` — node --test 31 tests, 31 pass, 0 fail (verify-token, registry-format, wallet-errors, auth-handshake mock)
+- `npm run build` — vite build ผ่าน (workspace.css ติด lazy chunk `Workspace-*.css` 54.32 kB สำหรับ /admin)
+- `node scripts/smoke-dist.mjs` — ยืนยัน stylesheet ของ Workspace อยู่ใน bundle จริง ผ่านทั้งหมด
+- admin standalone build — vite build ผ่าน, 717ms
+- Smoke ผ่าน `vite preview` — `/`, `/verify`, `/owner`, `/admin` 200 และ `Workspace-*.css` ถูก serve พร้อมคลาส `pc-app`
 - Playwright E2E — **ข้าม**: ไม่มี browser binaries (`%LOCALAPPDATA%/ms-playwright` ว่าง) และ `test/e2e` ยังไม่มี node_modules ใน worktree; spec เดิมครอบ admin app ของ rattanapon ซึ่งไม่ได้แก้พฤติกรรม
 
 ## ข้อจำกัด
 
 - Owner ค้นทะเบียนจาก event ทั้งช่วง deployment — ไม่มี pagination/indexer เหมาะกับ MVP เท่านั้น
-- `registerPet`/`openDispute` ใช้งานจริงไม่ได้จนกว่า API จะ implement `/pets` และ `/disputes` (ขณะนี้ 501)
+- `registerPet`/`openDispute`/SIWE handshake ใช้กับ backend จริงไม่ได้จนกว่า kanakarn implement `/auth/*`, `/pets`, `/disputes` (ขณะนี้ 501) — handshake ยืนยันด้วย mock test ฝั่ง client เท่านั้น
 - ไม่มี QR generator บนบัตรดิจิทัลในหน้า Owner ยัง (บัตรเต็มรูปแบบออกโดย Reviewer) — `buildVerifyUrl` พร้อมใช้เมื่อทำหน้าบัตร

@@ -28,6 +28,8 @@ export function VerifyPage() {
       const status = await service.fetchStatus(token.petId);
       if (!status)
         setError(`ไม่พบทะเบียนหมายเลข ${pcId(token.petId)} ในระบบ กรุณาตรวจรหัสอีกครั้ง`);
+      else if (status.unknown)
+        setError(`ตรวจสอบทะเบียน ${pcId(token.petId)} ไม่สำเร็จ กรุณาตรวจรหัสและลองใหม่อีกครั้ง`);
       else setResult(status);
     } catch (e) {
       setError(e.message);

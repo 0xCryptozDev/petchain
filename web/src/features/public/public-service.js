@@ -32,7 +32,10 @@ export function createPublicService({
     try {
       card = await contract.getCardStatus(petId);
     } catch (err) {
-      if (/revert/i.test(err?.shortMessage || err?.message || '')) return null;
+      // revert ที่นี่ปกติคือ requirePet — แต่ RPC อื่นอาจ revert ด้วยเหตุผลแปลก
+      // จึงใช้ข้อความเป็นกลาง ไม่สรุปแทนผู้ใช้ว่าทะเบียนไม่มีจริง
+      if (/revert/i.test(err?.shortMessage || err?.message || ''))
+        return { unknown: true, petId: String(petId) };
       throw new Error('เชื่อมต่อเครือข่ายไม่ได้ กรุณาลองใหม่');
     }
     const cardInfo = cardStatusInfo(card.status);

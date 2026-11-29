@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { createDemoService } from './demo';
 import { createLiveService } from './live';
-import { watchWallet, mapWalletError } from '../shared/wallet';
+import { watchWallet, mapWalletError, SEPOLIA_CHAIN_ID } from '../shared/wallet';
 import { ConfirmDialog, TxBanner } from './TxFlow';
 
 const emptyData = { pets: [], incoming: [], disputes: [] };
@@ -16,6 +16,10 @@ export function OwnerApp() {
   const demo = new URLSearchParams(location.search).get('demo') === '1';
   const [service] = useState(() => (demo ? createDemoService() : createLiveService()));
   const [session, setSession] = useState(() => (service.demo ? service.session() : null));
+  const sessionRef = useRef(null);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
   const [data, setData] = useState(emptyData);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -24,7 +28,22 @@ export function OwnerApp() {
   const [transaction, setTransaction] = useState(null);
   const navigate = useNavigate();
 
-  const resetForWalletChange = useCallback(() => {
+  const resetForWalletChange = useCallback(async () => {
+    if (!service.demo) {
+      try {
+        // chainChanged จาก switchToSepolia ของเราเองมาหลัง connect resolve ได้ —
+        // เทียบค่าจริงก่อน reset เดิม ๆ ถ้า account/chain เท่าเดิมให้ข้าม
+        const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+        const chainId = await window.ethereum.request({ method: 'eth_chainId' });
+        const same = sessionRef.current
+          ? accounts[0]?.toLowerCase() === sessionRef.current.account.toLowerCase() &&
+            BigInt(chainId) === BigInt(SEPOLIA_CHAIN_ID)
+          : false;
+        if (same) return;
+      } catch {
+        // อ่านค่าไม่ได้ — ถือว่าเปลี่ยนจริงแล้ว reset ตามปกติ
+      }
+    }
     service.invalidate();
     setSession(null);
     setData(emptyData);
