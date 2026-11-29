@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { Link, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom';
 import { VerifyPage } from './features/public/VerifyPage';
+import { SettingsPage } from './features/shared/SettingsPage';
 import { OwnerApp } from './features/owner/OwnerApp';
 import { Dashboard, DisputesPage, PetDetailPage, RegisterPetPage } from './features/owner/OwnerPages';
 
@@ -15,6 +16,7 @@ const navItems = [
   ['/verify', 'ตรวจบัตร', false],
   ['/owner', 'ทะเบียนของฉัน', false],
   ['/admin', 'ศูนย์ตรวจรับรอง', false],
+  ['/settings', 'ตั้งค่าระบบ', false],
 ];
 
 function AppShell() {
@@ -109,6 +111,7 @@ export default function App() {
       <Route element={<AppShell />}>
         <Route index element={<Home />} />
         <Route path="verify" element={<VerifyPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="owner" element={<OwnerApp />}>
           <Route index element={<Dashboard />} />
           <Route path="register" element={<RegisterPetPage />} />

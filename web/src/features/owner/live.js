@@ -13,6 +13,7 @@ import {
 import { ABI } from './owner-abi';
 import { confirmTransaction } from '../admin/transaction';
 import { enumName } from '../shared/registry-format';
+import { getContractAddress } from '../shared/contract-config';
 import { authenticate } from './auth-handshake';
 
 const events = {
@@ -45,10 +46,13 @@ const requireRecipient = (value) => {
 
 export function createLiveService({
   apiUrl = import.meta.env.VITE_API_URL || '',
-  address = import.meta.env.VITE_CONTRACT_ADDRESS,
+  address: addressOverride,
 } = {}) {
   let current = null;
   let pendingAccount = null; // ระหว่าง SIWE handshake ยังไม่มี session — เทียบกับบัญชีที่กำลังเชื่อมแทน
+  // address อ่านตอน connect (ไม่ใช่ตอนสร้าง service) เพื่อให้ค่าที่ผู้ใช้เพิ่งตั้งใน /settings ใช้ได้ทันที
+  // โดยไม่ต้องรีโหลดหน้า — ลำดับเดียวกับ contract-config: override → localStorage → env
+  let address = addressOverride || getContractAddress().address || '';
   let provider;
   let contract;
   let revision = 0;
@@ -130,8 +134,12 @@ export function createLiveService({
       csrfToken = undefined;
       if (!window.ethereum)
         throw new Error('ไม่พบ MetaMask กรุณาติดตั้งก่อนเชื่อมต่อ');
+      // อ่านใหม่อีกครั้งก่อนเชื่อมจริง — ครอบคลุมกรณีผู้ใช้เพิ่งตั้งค่าใน /settings หลังเปิดหน้านี้
+      address = addressOverride || getContractAddress().address || '';
       if (!isAddress(address) || address === ZeroAddress)
-        throw new Error('ยังไม่ได้ตั้งค่า Contract Address จาก deployment จริง');
+        throw new Error(
+          'ยังไม่ได้ตั้งค่า Contract Address — กรุณาไปที่หน้า "ตั้งค่าระบบ" (/settings) แล้ววาง address จากการ deploy',
+        );
       await window.ethereum.request({ method: 'eth_requestAccounts' });
       await switchToSepolia();
       provider = new BrowserProvider(window.ethereum);

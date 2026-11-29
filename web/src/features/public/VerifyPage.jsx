@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { createPublicService } from './public-service';
 import { parseVerifyToken } from './verify-token';
 import { pcId, STATUS_LABELS, STATUS_TONES } from '../shared/registry-format';
 import { StatusChip } from '../shared/StatusChip';
+import { useContractConfig } from '../shared/use-contract-config';
 
 export function VerifyPage() {
+  const { address } = useContractConfig();
   const service = useMemo(() => {
     try {
       return createPublicService();
     } catch (e) {
       return { error: e.message };
     }
-  }, []);
+    // address เปลี่ยน (ตั้งใน /settings หรือ tab อื่น) → สร้าง service ใหม่ให้อ่าน address ล่าสุด
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address]);
   const [input, setInput] = useState(() => `${location.origin}${location.pathname}${location.search}`);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
@@ -54,6 +59,17 @@ export function VerifyPage() {
         สแกน QR บนบัตรหรือกรอกรหัสทะเบียน ระบบอ่านสถานะล่าสุดจากทะเบียนบน Ethereum Sepolia โดยตรง
         ไม่ต้องมี Wallet และไม่แสดงข้อมูลส่วนตัวของผู้ถือทะเบียน
       </p>
+
+      {!address && (
+        <p
+          role="status"
+          className="mt-4 rounded-xl border border-[#e9dcc0] bg-[#faf3e2] px-4 py-3 text-sm text-[#876322]"
+        >
+          ยังไม่ได้ตั้งค่า Contract Address — ไปที่{' '}
+          <Link className="font-medium underline" to="/settings">หน้า "ตั้งค่าระบบ"</Link>{' '}
+          แล้ววาง address จากการ deploy (Remix หรือหน้า Deploy) ก่อนตรวจสอบ
+        </p>
+      )}
 
       <form
         className="mt-6 rounded-2xl border border-line bg-surface p-6"
