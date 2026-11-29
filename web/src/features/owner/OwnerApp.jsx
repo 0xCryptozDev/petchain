@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { createDemoService } from './demo';
 import { createLiveService } from './live';
 import { watchWallet, mapWalletError, SEPOLIA_CHAIN_ID } from '../shared/wallet';
+import { useContractConfig } from '../shared/use-contract-config';
 import { ConfirmDialog, TxBanner } from './TxFlow';
 
 const emptyData = { pets: [], incoming: [], disputes: [] };
@@ -27,6 +28,8 @@ export function OwnerApp() {
   const [confirmation, setConfirmation] = useState(null);
   const [transaction, setTransaction] = useState(null);
   const navigate = useNavigate();
+  // ติดตามค่า Contract Address — ผู้ใช้ตั้งใน /settings แล้วหน้านี้แสดงสถานะใหม่ทันที
+  const contractConfig = useContractConfig();
 
   const resetForWalletChange = useCallback(async () => {
     if (!service.demo) {
@@ -144,11 +147,23 @@ export function OwnerApp() {
           <a className="ml-2 underline" href="/owner">กลับไปโหมดเชื่อมจริง</a>
         </p>
       )}
-      {!service.demo && (
-        <p className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">
-          Ethereum Sepolia · ต้องมี deployment ของทีมก่อนเชื่อมจริง
+      {!service.demo && contractConfig.source === 'none' ? (
+        <p
+          role="status"
+          className="mt-4 rounded-xl border border-[#e9dcc0] bg-[#faf3e2] px-4 py-3 text-sm text-[#876322]"
+        >
+          ยังไม่ได้ตั้งค่า Contract Address — ไปที่{' '}
+          <Link className="font-medium underline" to="/settings">หน้า "ตั้งค่าระบบ"</Link>{' '}
+          แล้ววาง address จากการ deploy (Remix หรือหน้า Deploy) ก่อนเชื่อม Wallet
           <a className="ml-2 underline" href="/owner?demo=1">เปิดโหมดสาธิต</a>
         </p>
+      ) : (
+        !service.demo && (
+          <p className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">
+            Ethereum Sepolia · ต้องมี deployment ของทีมก่อนเชื่อมจริง
+            <a className="ml-2 underline" href="/owner?demo=1">เปิดโหมดสาธิต</a>
+          </p>
+        )
       )}
 
       <nav aria-label="เมนูทะเบียนของฉัน" className="mt-6 flex flex-wrap gap-1 border-b border-line pb-2">

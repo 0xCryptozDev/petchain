@@ -45,6 +45,10 @@ try {
     'bytecode จาก artifact.json (/deploy) อยู่ใน JS bundle',
   );
   check(/Deploy ด้วย MetaMask|validate-committee/.test(allJs), 'โค้ดหน้า /deploy อยู่ใน JS bundle');
+  // หน้า /settings + contract-config (ผู้ใช้วาง Contract Address ผ่านหน้าเว็บ) ต้องถูก bundle ด้วย
+  check(/ตั้งค่าระบบ/.test(allJs), 'หน้า /settings (ตั้งค่าระบบ) อยู่ใน JS bundle');
+  check(/petchain\.contractAddress/.test(allJs), 'contract-config (key petchain.contractAddress) อยู่ใน JS bundle');
+  check(/\/settings/.test(allJs), 'route /settings ถูกอ้างถึงใน JS bundle');
   check(/src="\.\//.test(html) || /assets\/index-/.test(html), 'index.html อ้าง entry asset จริง');
 } catch (err) {
   console.error('FAIL  อ่าน dist ไม่ได้ — ต้องรัน `npm run build` ก่อน');
