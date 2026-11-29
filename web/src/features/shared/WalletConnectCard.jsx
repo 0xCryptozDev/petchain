@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { connect, mapWalletError, watchWallet, SEPOLIA_CHAIN_ID } from './wallet';
 import { authenticate } from '../owner/auth-handshake';
 import { shortAddress } from './registry-format';
+import { MetaMaskFox } from './icons';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -119,7 +120,13 @@ export function WalletConnectCard() {
           onClick={handleConnect}
           disabled={busy}
         >
-          {busy ? 'กำลังเชื่อมต่อ…' : '🦊 เชื่อม MetaMask'}
+          {busy ? (
+            'กำลังเชื่อมต่อ…'
+          ) : (
+            <>
+              <MetaMaskFox /> เชื่อม MetaMask
+            </>
+          )}
         </button>
       )}
       {error && (
