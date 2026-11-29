@@ -13,6 +13,15 @@
 ## ✅ ยืนยัน Integration บน develop (2026-11-30)
 - test/e2e: **14/14** · test/contracts: **30/30** · web: **31/31 + build + smoke** · server: **41/41** — รวม **116 tests ผ่านหมด**
 
+## 🔄 รอบ 2026-11-30 (หลัง closeout — deploy + UI)
+- [x] **deploy CLI script** — scripts/deploy-sepolia.mjs (dry-run + guards + committee validation + gas headroom) · รีวิวผ่าน · merge 220d029
+- [x] **deploy UI** — หน้า /deploy (MetaMask popup, กรรมการ 3, gas gate จาก RPC จริง) + ปุ่มเชื่อม wallet หน้าแรก · รีวิวผ่าน · merge bae8b3b
+- [x] **icon SVG แทน emoji** — มาตรฐานของผู้ใช้: UI ใช้ icon SVG ห้าม emoji (icons.jsx) · merge 5a604ed
+- [x] **หน้า /settings** — paste contract address บนเว็บ (localStorage → env fallback) ทุกหน้าอ่านผ่าน contract-config · รีวิวผ่าน · merge a2b8a72
+- [x] **hotfix MIN_DEPLOY_WEI** — DeployPage import หลุด ทำหน้า /deploy crash · แก้+push 16fb716
+- [x] **UI Polish** — Warm Care ทั้งเว็บ (Home/Owner/Verify) เทียบเท่า admin + skeleton/empty/error states · รีวิวผ่าน+แก้ 2 จุด · merge 32f66ae
+- [ ] **โหมดสาธิต (Demo Mode)** — ทั้งเว็บ: ปุ่มหน้าแรก, banner ทุกหน้า, บัตรตัวอย่าง verify, `?demo=1` backward-compat · 81/81 เทสต์ · 🔍 รีวิวกำลังรัน (branch norawat/demo-mode รวม develop แล้ว 56aa464)
+
 ## ⏳ รอผู้ใช้
 - [ ] **deploy-sepolia** — ⚠️ ต้องใช้ wallet/private key ของผู้ใช้ที่มี Sepolia ETH + ขออนุมิติก่อนทุกครั้ง — อ่านข้อจำกัดก่อน deploy ที่ [decisions/2026-11-30-predeploy-limitations.md](decisions/2026-11-30-predeploy-limitations.md)
 - [ ] ลบโฟลเดอร์ `W:/SPU/Project/petchain-wt/backend` ตกค้าง (node_modules ติด lock — งานถูก merge หมดแล้ว)
