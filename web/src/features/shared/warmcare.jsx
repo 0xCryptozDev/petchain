@@ -1,4 +1,4 @@
-import { StatusChip } from './StatusChip';
+import { StatusChip, toneClass } from './StatusChip';
 
 /*
  * ชิ้นส่วน UI กลางของหน้า Home/Owner/Public — รูปทรงเดียวกับ Warm Care ของ admin
@@ -86,18 +86,12 @@ export function LoadingBlock({ label = 'กำลังโหลดข้อม�
   );
 }
 
-/** กล่องแจ้งเตือนสถานะ (error / pending / positive) ผิวเดียวกับ StatusChip */
-const noticeTones = {
-  positive: 'border-[#c6d9cc] bg-[#f2f7f3] text-[#356a47]',
-  negative: 'border-[#e7cbc2] bg-[#fdf1ed] text-[#9a4e37]',
-  pending: 'border-[#e9dcc0] bg-[#faf3e2] text-[#876322]',
-  neutral: 'border-line bg-white text-muted',
-};
-
+/** กล่องแจ้งเตือนสถานะ (error / pending / positive) — ใช้พาเลตตเดียวกับ StatusChip */
 export function Notice({ tone = 'neutral', className = '', children, ...props }) {
+  const tone_ = toneClass[tone] || toneClass.neutral;
   return (
     <div
-      className={`rounded-xl border px-4 py-3 text-sm leading-6 ${noticeTones[tone] || noticeTones.neutral} ${className}`}
+      className={`rounded-xl border px-4 py-3 text-sm leading-6 ${tone_} ${className}`}
       {...props}
     >
       {children}

@@ -1,153 +1,152 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
 /*
   Warm Care presentation layer ฉบับ shared ของ web หลัก (Home / Owner / Public)
   คลาส pc-* ที่นี่ copy/ย่อจาก features/admin/workspace.css (design language ต้นแบบ)
   เพราะข้อจำกัดของงานนี้คือห้ามแตะโฟลเดอร์ admin — จึงใช้ scope .pc-page แทน .pc-app
   เพื่อไม่ให้ผลกระทบต่อหน้า admin (ซึ่งมี workspace.css ของตัวเองอยู่แล้ว)
 
+  ไฟล์นี้ไม่ประกาศ @tailwind เอง — index.css เป็นเจ้าภาพ directives (ป้องกัน
+  preflight ถูก emit ซ้ำหลัง custom base ของ index.css) กฎด้านล่างจึงเขียนเป็น
+  CSS ธรรมดาที่ใช้ @apply ซึ่งไม่ผูกกับ directives (ต่างจาก admin/workspace.css
+  ที่ประกาศ @tailwind ซ้ำในไฟล์ตัวเอง)
+
   NOTE สำหรับ consolidation ภายหลัง: กลุ่มกฎ typography/control ด้านล่างซ้ำกับ
   workspace.css @layer base — ควรย้ายไปเป็นไฟล์ pc-base.css ไฟล์เดียวที่ทั้ง
   admin และ web หลัก import ร่วมกัน แล้วลบฉบับซ้ำในสองไฟล์นี้ทิ้ง
 */
 
-@layer base {
-  .pc-page {
-    @apply text-[15px] leading-relaxed text-ink antialiased;
-  }
-  .pc-page h1 {
-    @apply text-[32px] font-medium leading-tight;
-    letter-spacing: 0;
-  }
-  .pc-page h2 {
-    @apply text-xl font-semibold leading-normal;
-  }
-  .pc-page h3 {
-    @apply mb-3 mt-6 text-base font-semibold;
-  }
-  .pc-page small {
-    @apply block text-xs font-normal leading-relaxed text-muted;
-  }
-  .pc-page a {
-    @apply text-action-deep underline-offset-4;
-  }
-  .pc-page button {
-    @apply cursor-pointer disabled:cursor-not-allowed disabled:opacity-50;
-  }
-  .pc-page input,
-  .pc-page select,
-  .pc-page textarea {
-    @apply caret-action;
-  }
-  .pc-page input::placeholder,
-  .pc-page textarea::placeholder {
-    @apply text-muted opacity-100;
-  }
-  .pc-page :focus-visible {
-    @apply outline outline-2 outline-offset-4 outline-action;
-  }
-  .pc-page ::selection {
-    @apply bg-[#e9d6bf] text-ink;
-  }
-  .pc-page textarea {
-    @apply resize-none;
-  }
-  .pc-page input[type='search']::-webkit-search-cancel-button {
-    @apply appearance-none;
-  }
-  .pc-page code {
-    @apply break-all font-mono text-xs;
-  }
-  .pc-page button:not([role='option']),
-  .pc-page input:not([type='checkbox']),
-  .pc-page textarea {
-    transition:
-      background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-      color 150ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .pc-page footer {
-    @apply text-[#806752];
-  }
-  :root:has(.pc-page),
-  .pc-page * {
-    scrollbar-width: thin;
-    scrollbar-color: #b5a08b #f4eadd;
-  }
+/* ---- base typography เฉพาะขอบเขต .pc-page (ยกจาก @layer base ของ admin) ---- */
+.pc-page {
+  @apply text-[15px] leading-relaxed text-ink antialiased;
+}
+.pc-page h1 {
+  @apply text-[32px] font-medium leading-tight;
+  letter-spacing: 0;
+}
+.pc-page h2 {
+  @apply text-xl font-semibold leading-normal;
+}
+.pc-page h3 {
+  @apply mb-3 mt-6 text-base font-semibold;
+}
+.pc-page small {
+  @apply block text-xs font-normal leading-relaxed text-muted;
+}
+.pc-page a {
+  @apply text-action-deep underline-offset-4;
+}
+.pc-page button {
+  @apply cursor-pointer disabled:cursor-not-allowed disabled:opacity-50;
+}
+.pc-page input,
+.pc-page select,
+.pc-page textarea {
+  @apply caret-action;
+}
+.pc-page input::placeholder,
+.pc-page textarea::placeholder {
+  @apply text-muted opacity-100;
+}
+.pc-page :focus-visible {
+  @apply outline outline-2 outline-offset-4 outline-action;
+}
+.pc-page ::selection {
+  @apply bg-[#e9d6bf] text-ink;
+}
+.pc-page textarea {
+  @apply resize-none;
+}
+.pc-page input[type='search']::-webkit-search-cancel-button {
+  @apply appearance-none;
+}
+.pc-page code {
+  @apply break-all font-mono text-xs;
+}
+.pc-page button:not([role='option']),
+.pc-page input:not([type='checkbox']),
+.pc-page textarea {
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pc-page footer {
+  @apply text-[#806752];
+}
+:root:has(.pc-page),
+.pc-page * {
+  scrollbar-width: thin;
+  scrollbar-color: #b5a08b #f4eadd;
 }
 
-@layer components {
-  /* การ์ดหลักของหน้า — ผิวเดียวกับ pc-page-context / pc-case-sheet ของ admin */
-  .pc-card {
-    @apply rounded-2xl border border-[#ddcdbc] bg-white;
-  }
+/* ---- component classes (ยกจาก @layer components ของ admin) ---- */
+/* การ์ดหลักของหน้า — ผิวเดียวกับ pc-page-context / pc-case-sheet ของ admin */
+.pc-card {
+  @apply rounded-2xl border border-[#ddcdbc] bg-white;
+}
 
-  /* Hero ด้านบนหน้า — ยกจาก pc-page-context / pc-page-title / pc-page-art */
-  .pc-hero {
-    @apply mb-8 overflow-hidden rounded-2xl border border-[#ddcdbc] bg-white;
-  }
-  .pc-hero-banner {
-    position: relative;
-    min-height: 200px;
-    @apply flex items-end;
-  }
-  .pc-hero-art {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    pointer-events: none;
-  }
-  .pc-hero-art img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center 52%;
-  }
-  .pc-hero-banner > div:not(.pc-hero-art) {
-    position: relative;
-    @apply w-full bg-gradient-to-t from-white/95 via-white/80 to-transparent px-6 pb-6 pt-16;
-  }
-  /* ตราประจำทะเบียน — ยกจาก pc-registry-mark */
-  .pc-mark {
-    @apply grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#f2e7da] text-[26px] font-semibold text-[#725946];
-  }
-  .pc-mark svg {
-    @apply h-7 w-7;
-  }
-  /* ช่องตัวอักษรย่อ — ยกจาก pc-queue-initial */
-  .pc-initial {
-    @apply grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#fffaf3] text-lg font-semibold text-[#725946];
-  }
-  .pc-initial svg {
-    @apply h-5 w-5;
-  }
-  /* แถวแจ้งเตือนภายในการ์ด — ผิวเดียวกับ pc-demo-notice */
-  .pc-notice {
-    @apply flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-line pt-4 text-xs text-muted;
-  }
-  /* Empty state ของหน้า owner/public — รูปทรงเดียวกับ Empty ของ admin */
-  .pc-empty {
-    @apply grid place-items-center px-6 py-14 text-center text-muted;
-  }
-  .pc-empty > svg {
-    @apply h-9 w-9 text-action;
-  }
-  .pc-empty h3 {
-    @apply mb-2 mt-4 text-ink;
-  }
-  .pc-empty p {
-    @apply mx-auto max-w-[50ch] text-sm;
-  }
-  /* Skeleton ตอนกำลังโหลดข้อมูลจาก Chain */
-  .pc-skeleton {
-    @apply animate-pulse rounded-xl bg-[#f2e7da];
-  }
-  .pc-skeleton-line {
-    @apply h-4 rounded-lg bg-[#f2e7da];
-  }
+/* Hero ด้านบนหน้า — ยกจาก pc-page-context / pc-page-title / pc-page-art */
+.pc-hero {
+  @apply mb-8 overflow-hidden rounded-2xl border border-[#ddcdbc] bg-white;
+}
+.pc-hero-banner {
+  position: relative;
+  min-height: 200px;
+  @apply flex items-end;
+}
+.pc-hero-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pc-hero-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 52%;
+}
+.pc-hero-banner > div:not(.pc-hero-art) {
+  position: relative;
+  @apply w-full bg-gradient-to-t from-white/95 via-white/80 to-transparent px-6 pb-6 pt-16;
+}
+/* ตราประจำทะเบียน — ยกจาก pc-registry-mark */
+.pc-mark {
+  @apply grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#f2e7da] text-[26px] font-semibold text-[#725946];
+}
+.pc-mark svg {
+  @apply h-7 w-7;
+}
+/* ช่องตัวอักษรย่อ — ยกจาก pc-queue-initial */
+.pc-initial {
+  @apply grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#fffaf3] text-lg font-semibold text-[#725946];
+}
+.pc-initial svg {
+  @apply h-5 w-5;
+}
+/* แถวแจ้งเตือนภายในการ์ด — ผิวเดียวกับ pc-demo-notice */
+.pc-notice {
+  @apply flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-line pt-4 text-xs text-muted;
+}
+/* Empty state ของหน้า owner/public — รูปทรงเดียวกับ Empty ของ admin */
+.pc-empty {
+  @apply grid place-items-center px-6 py-14 text-center text-muted;
+}
+.pc-empty > svg {
+  @apply h-9 w-9 text-action;
+}
+.pc-empty h3 {
+  @apply mb-2 mt-4 text-ink;
+}
+.pc-empty p {
+  @apply mx-auto max-w-[50ch] text-sm;
+}
+/* Skeleton ตอนกำลังโหลดข้อมูลจาก Chain */
+.pc-skeleton {
+  @apply animate-pulse rounded-xl bg-[#f2e7da];
+}
+.pc-skeleton-line {
+  @apply h-4 rounded-lg bg-[#f2e7da];
 }
 
 @media (max-width: 767px) {

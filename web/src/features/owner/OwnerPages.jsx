@@ -34,7 +34,9 @@ function sectionTitle({ title, count }) {
 
 /* ---------- สัตว์ของฉัน ---------- */
 export function Dashboard() {
-  const { data, session, busy, submit } = useOwner();
+  const { data, session, busy, submit, loading } = useOwner();
+  // OwnerApp แสดง LoadingBlock ควบ Outlet อยู่แล้ว — หน้าลูกงดแสดง empty state ลวงขณะโหลด
+  if (loading) return null;
   if (!session)
     return (
       <EmptyState icon="shield" title="ยังไม่เชื่อม Wallet" className="mt-6">
@@ -216,9 +218,11 @@ function Field({ label, value, onChange, required = false }) {
 
 /* ---------- รายละเอียดทะเบียน ---------- */
 export function PetDetailPage() {
-  const { data, busy, submit, service } = useOwner();
+  const { data, busy, submit, service, loading } = useOwner();
   const { id } = useParams();
   const pet = [...data.pets, ...data.incoming].find((p) => p.id === id);
+  // ก่อน branch ไม่พบทะเบียน — ระหว่างโหลดข้อมูลยังไม่สรุปไม่ได้ (OwnerApp แสดง skeleton ให้แล้ว)
+  if (loading) return null;
   if (!pet) {
     return (
       <EmptyState icon="search" title="ไม่พบทะเบียนนี้ในรายการของคุณ" className="mt-6"
@@ -457,7 +461,9 @@ function DisputeSection({ pet, busy, submit, service }) {
 
 /* ---------- ข้อพิพาทของฉัน ---------- */
 export function DisputesPage() {
-  const { data, session } = useOwner();
+  const { data, session, loading } = useOwner();
+  // กัน empty state ลวงขณะโหลด — OwnerApp แสดง LoadingBlock ควบ Outlet อยู่แล้ว
+  if (loading) return null;
   if (!session)
     return (
       <EmptyState icon="shield" title="ยังไม่เชื่อม Wallet" className="mt-6">
