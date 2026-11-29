@@ -5,9 +5,10 @@
  * artifact.json ถูก compile ล่วงหน้าด้วย scripts/build-artifact.mjs และ commit มากับ repo
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BrowserProvider, formatEther, formatUnits } from 'ethers';
 import { connect, etherscanAddressUrl, etherscanTxUrl, mapWalletError, SEPOLIA_CHAIN_ID, watchWallet } from '../shared/wallet';
 import { shortAddress } from '../shared/registry-format';
-import { MIN_DEPLOY_ETH, canDeployTransition, buildDeployData, checkBalance, resolveContractAddress, validateArtifact, validateCommittee } from './deploy-core';
+import { MIN_DEPLOY_ETH, estimateRequiredWei, canDeployTransition, buildDeployData, checkBalance, resolveContractAddress, validateArtifact, validateCommittee } from './deploy-core';
 import artifact from './artifact.json';
 
 const initialCommittee = ['', '', ''];
@@ -20,11 +21,12 @@ export function DeployPage() {
     phaseRef.current = phase;
   }, [phase]);
 
-  /** เปลี่ยนสถานะเฉพาะทางที่ตารางอนุญาต — กัน set ข้ามทางโดยพลการ */
+  /** เปลี่ยนสถานะเฉพาะทางที่ตารางอนุญาต — กัน set ข้ามทางโดยพลการ (คืน false ถ้าทางไม่เปิด) */
   const transition = useCallback((to) => {
-    if (!canDeployTransition(phaseRef.current, to)) return;
+    if (!canDeployTransition(phaseRef.current, to)) return false;
     phaseRef.current = to;
     setPhase(to);
+    return true;
   }, []);
 
   const [wallet, setWallet] = useState({ account: '', balance: 0n });
@@ -39,8 +41,45 @@ export function DeployPage() {
   const [copied, setCopied] = useState(false);
 
   const committeeCheck = useMemo(() => validateCommittee(committee), [committee]);
-  const balanceCheck = checkBalance(wallet.balance);
+  const [estimate, setEstimate] = useState(null); // {requiredWei, gasUnits, maxFeeGwei} | {requiredWei:null, error}
+  // เกณฑ์จริง = floor (MIN_DEPLOY_WEI) กับค่าประมาณการจาก RPC อันที่สูงกว่า (cryptoz-review 🟠)
+  const gateWei = estimate?.requiredWei && estimate.requiredWei > MIN_DEPLOY_WEI ? estimate.requiredWei : MIN_DEPLOY_WEI;
+  const balanceCheck = checkBalance(wallet.balance, gateWei);
   const walletReady = Boolean(wallet.account) && balanceCheck.ok;
+
+  // ประมาณการค่า gas จริงจาก RPC (estimateGas + getFeeData +20% buffer) — ทำเมื่อกรอกกรรมการถูกต้องเท่านั้น
+  useEffect(() => {
+    if (!wallet.account || !artifactInfo.ok || !committeeCheck.ok) {
+      setEstimate(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = buildDeployData(artifact, committee);
+        const provider = new BrowserProvider(window.ethereum); // อ่านอย่างเดียว ไม่เปิด popup
+        const [gas, fee] = await Promise.all([
+          provider.estimateGas({ from: wallet.account, data }),
+          provider.getFeeData(),
+        ]);
+        if (!fee?.maxFeePerGas) throw new Error('RPC ไม่ให้ค่า fee ประมาณการไม่ได้');
+        const requiredWei = estimateRequiredWei(gas, fee.maxFeePerGas);
+        if (!requiredWei) throw new Error('คำนวณค่า gas จาก RPC ไม่ได้');
+        if (!cancelled)
+          setEstimate({
+            requiredWei,
+            gasUnits: gas.toString(),
+            maxFeeGwei: formatUnits(fee.maxFeePerGas, 'gwei'),
+          });
+      } catch (e) {
+        // ประมาณการไม่สำเร็จ → ใช้ floor แทน และบอกผู้ใช้ว่าตัวเลขอาจต่ำกว่าจริง
+        if (!cancelled) setEstimate({ requiredWei: null, error: e.message });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [wallet.account, artifactInfo, committeeCheck, committee]);
 
   const busy = ['connecting', 'validate-committee', 'waiting-sign', 'pending'].includes(phase);
   const busyRef = useRef(busy);
@@ -80,7 +119,7 @@ export function DeployPage() {
 
   async function handleConnect() {
     setError('');
-    transition('connecting');
+    if (!transition('connecting')) return;
     try {
       const provider = await connect(); // eth_requestAccounts → switch Sepolia → ตรวจ chainId
       const signer = await provider.getSigner();
@@ -99,7 +138,8 @@ export function DeployPage() {
     setCopied(false);
     // failed → กดใหม่ได้ โดยเดินกลับผ่าน ready ตามตาราง transition
     transition('ready');
-    transition('validate-committee');
+    // cryptoz-review 🟡: transition ล้มเหลว (state ไม่อนุญาต) = หยุดทันที ไม่ไปต่อ
+    if (!transition('validate-committee')) return;
     let data;
     try {
       data = buildDeployData(artifact, committee);
@@ -142,10 +182,15 @@ export function DeployPage() {
     }
   }
 
+  const estimateValue = estimate?.requiredWei
+    ? `${formatEther(estimate.requiredWei)} ETH (gas ${estimate.gasUnits} × ${estimate.maxFeeGwei} gwei +20%)`
+    : estimate?.error
+      ? `ใช้ขั้นต่ำ ${MIN_DEPLOY_ETH} ETH (${estimate.error})`
+      : '—';
   const checks = [
     { ok: Boolean(wallet.account), label: 'เชื่อม MetaMask แล้ว', value: wallet.account ? shortAddress(wallet.account) : 'ยังไม่เชื่อม' },
     { ok: Boolean(wallet.account), label: 'เครือข่าย Sepolia (11155111)', value: wallet.account ? 'Sepolia ✓' : '—' },
-    { ok: balanceCheck.ok, label: `ETH ≥ ${MIN_DEPLOY_ETH} สำหรับค่า gas`, value: wallet.account ? balanceCheck.label : '—' },
+    { ok: balanceCheck.ok, label: `ETH พอสำหรับค่า gas (ขั้นต่ำ ${MIN_DEPLOY_ETH} + ประมาณการจาก RPC)`, value: wallet.account ? balanceCheck.label : '—', extra: estimateValue },
     { ok: artifactInfo.ok, label: `artifact ถูกต้อง (${artifactInfo.bytecodeBytes} bytes, solc-js ล่วงหน้า)`, value: artifactInfo.ok ? 'ผ่าน' : 'ไม่ผ่าน' },
     { ok: committeeCheck.ok, label: 'กรรมการ 3 ที่อยู่ ถูก format ไม่ซ้ำ ไม่เป็นศูนย์', value: committeeCheck.ok ? 'ผ่าน' : 'ยังไม่ครบ' },
   ];
@@ -251,6 +296,9 @@ export function DeployPage() {
             </li>
           ))}
         </ul>
+        {estimate && (
+          <p className="mt-2 font-mono text-xs text-muted">ค่า gas ประมาณการ: {estimateValue}</p>
+        )}
         <button
           type="button"
           className="mt-5 inline-flex min-h-11 items-center rounded-[10px] border border-transparent bg-action px-5 py-2.5 text-sm font-medium text-white hover:bg-action-deep disabled:cursor-not-allowed disabled:opacity-50"

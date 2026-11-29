@@ -10,9 +10,33 @@
  */
 import { Interface, getCreateAddress, getAddress, isAddress, parseEther, formatEther, ZeroAddress } from 'ethers';
 
-/** ETH ขั้นต่ำที่เปิดปุ่ม deploy (ค่า gas ของ deployment ใช้มากกว่า transfer ทั่วไป) */
-export const MIN_DEPLOY_ETH = 0.001;
+/**
+ * ETH ขั้นต่ำ (floor) ที่เปิดปุ่ม deploy — cryptoz-review ยกจาก 0.001 เพราะ gas จริงของ
+ * deployment คือ 22,823,974 units (0.001 ETH พอเมื่อ gas ≤ 0.044 gwei ซึ่งแทบไม่มีทาง)
+ * เกณฑ์จริงที่หน้าใช้ = floor กับค่าประมาณการจาก RPC (estimateRequiredWei) อันที่สูงกว่า
+ */
+export const MIN_DEPLOY_ETH = 0.05;
 export const MIN_DEPLOY_WEI = parseEther(String(MIN_DEPLOY_ETH)); // bigint
+
+/** buffer ทับ estimate เผื่อ gas price ขยับก่อนส่ง (+20% ปัดขึ้น) */
+export const GAS_BUFFER_PERCENT = 120n;
+
+/**
+ * ค่า gas ที่ต้องมี = gasUnits × maxFeePerGas × buffer (wei, ปัดขึ้น)
+ * คืน null เมื่อ input ใช้ไม่ได้ (RPC ไม่ให้ตัวเลข) — pure, node --test ได้
+ */
+export function estimateRequiredWei(gasUnits, maxFeePerGasWei, bufferPercent = GAS_BUFFER_PERCENT) {
+  let gas, fee, buffer;
+  try {
+    gas = BigInt(gasUnits);
+    fee = BigInt(maxFeePerGasWei);
+    buffer = BigInt(bufferPercent);
+  } catch {
+    return null;
+  }
+  if (gas <= 0n || fee <= 0n || buffer <= 0n) return null;
+  return (gas * fee * buffer + 99n) / 100n; // ปัดขึ้นเป็น wei
+}
 
 // ---------- State machine ----------
 
@@ -165,17 +189,25 @@ export function resolveContractAddress(receipt) {
 // ---------- เงื่อนไขก่อนเปิดปุ่ม deploy ----------
 
 /**
- * ตรวจ balance ขั้นต่ำ — แสดงยอดจริงเสมอ ไม่มีการปลอมผ่าน
+ * ตรวจ balance กับเกณฑ์ที่กำหนด — แสดงยอดจริงเสมอ ไม่มีการปลอมผ่าน
+ * requiredWei ไม่ส่ง = ใช้ floor (MIN_DEPLOY_WEI); หน้า /deploy ส่งค่าประมาณการจาก RPC
  * @param {bigint|number|string} balanceWei
+ * @param {bigint} [requiredWei]
  * @returns {{ok: boolean, label: string}}
  */
-export function checkBalance(balanceWei) {
+export function checkBalance(balanceWei, requiredWei = MIN_DEPLOY_WEI) {
   let wei;
   try {
     wei = BigInt(balanceWei);
   } catch {
     return { ok: false, label: '—' };
   }
+  let required;
+  try {
+    required = BigInt(requiredWei);
+  } catch {
+    required = MIN_DEPLOY_WEI;
+  }
   const label = `${formatEther(wei)} ETH`;
-  return { ok: wei >= MIN_DEPLOY_WEI, label };
+  return { ok: wei >= required, label };
 }

@@ -12,6 +12,7 @@ import {
   buildDeployData,
   canDeployTransition,
   checkBalance,
+  estimateRequiredWei,
   resolveContractAddress,
   validateArtifact,
   validateCommittee,
@@ -220,14 +221,48 @@ test('state machine: set state เดิมซ้ำไม่ถือว่า�
 
 // ---------- checkBalance ----------
 
-test('checkBalance ผ่านเมื่อ ≥ 0.001 ETH และแสดงยอดจริง', () => {
+test('checkBalance ผ่านเมื่อ ≥ เกณฑ์ (default = floor 0.05 ETH) และแสดงยอดจริง', () => {
   const at = checkBalance(MIN_DEPLOY_WEI);
   assert.equal(at.ok, true);
-  assert.equal(at.label, '0.001 ETH');
+  assert.equal(at.label, '0.05 ETH');
   const above = checkBalance(1123456789000000000n); // 1.123456789 ETH
-  assert.equal(above.label, '1.123456789 ETH');
   assert.equal(above.ok, true);
   assert.equal(above.label, '1.123456789 ETH');
+});
+
+test('checkBalance รับเกณฑ์จากประมาณการ gas จริง (requiredWei) — ต่ำกว่าประมาณการไม่ผ่าน', () => {
+  // ยอด 0.06 ETH ผ่าน floor 0.05 แต่ไม่ผ่านประมาณการ 0.068 ETH
+  const required = 68000000000000000n;
+  assert.equal(checkBalance(60000000000000000n).ok, true);
+  assert.equal(checkBalance(60000000000000000n, required).ok, false);
+  assert.equal(checkBalance(70000000000000000n, required).ok, true);
+});
+
+// ---------- estimateRequiredWei (cryptoz-review: เกณฑ์ gas จาก RPC จริง) ----------
+
+test('estimateRequiredWei = gas × maxFee × buffer ปัดขึ้น (gas จริง 22,823,974 units)', () => {
+  // 22,823,974 gas × 2 gwei = 0.045647948 ETH → +20% = 0.0547775376 ETH
+  assert.equal(estimateRequiredWei(22823974n, 2000000000n), 54777537600000000n);
+  // 30 gwei (spike): 22,823,974 × 30 gwei = 0.6847 ETH → +20% = 0.821663064 ETH
+  assert.equal(estimateRequiredWei(22823974n, 30000000000n), 821663064000000000n);
+});
+
+test('estimateRequiredWei ปัดขึ้นเป็น wei และระบุ buffer เองได้', () => {
+  assert.equal(estimateRequiredWei(1n, 1n, 100n), 1n);
+  assert.equal(estimateRequiredWei(1n, 3n, 200n), 6n); // 6 wei เป๊ะ
+  assert.equal(estimateRequiredWei(1n, 1n, 333n), 4n); // 3.33 → ปัดขึ้น 4
+});
+
+test('estimateRequiredWei คืน null เมื่อ input ใช้ไม่ได้ — ไม่ throw ให้ UI ล้ม', () => {
+  assert.equal(estimateRequiredWei('abc', 1n), null);
+  assert.equal(estimateRequiredWei(0n, 1n), null);
+  assert.equal(estimateRequiredWei(1n, -5n), null);
+  assert.equal(estimateRequiredWei(undefined, undefined), null);
+  assert.equal(estimateRequiredWei(22823974n, 2000000000n, 0n), null);
+});
+
+test('MIN_DEPLOY_ETH คือ 0.05 (ยกจาก 0.001 ตาม cryptoz-review — gas 22.8M units)', () => {
+  assert.equal(MIN_DEPLOY_WEI, 50000000000000000n);
 });
 
 test('checkBalance ไม่ผ่านเมื่อต่ำกว่าเกณฑ์ และค่าใช้ไม่ได้ไม่ throw', () => {

@@ -12,7 +12,10 @@
 ## ความต้องการก่อน deploy (หน้าเว็บ)
 
 1. **Browser มี extension MetaMask** — หน้าเว็บเรียก `eth_requestAccounts` ผ่าน shared wallet adapter (`web/src/features/shared/wallet.js`) ทุกอย่างลงนามใน extension
-2. **Sepolia ETH อย่างน้อย 0.001** — หน้าจะแสดงยอดจริงของ wallet และล็อกปุ่ม deploy จนกว่าจะพอ (ค่า gas deployment จริง ~ 0.002–0.005 ETH แล้วแต่ gas price ขณะนั้น; เกณฑ์ 0.001 เป็นขั้นต่ำที่ UI ยอมรับ)
+2. **Sepolia ETH พอสำหรับค่า gas** — ธุรกรรม deploy ใช้ gas **22,823,974 units** (วัดจริงจาก CLI ฝั่ง DevOps):
+   - gas 2 gwei ≈ **0.046 ETH**, gas 30 gwei (ช่วง spike) ≈ **0.68 ETH**
+   - เกณฑ์บนหน้าเว็บ = ยอด wallet ต้องผ่าน **ค่าประมาณการจาก RPC จริง** (`estimateGas` × `maxFeePerGas` +20% buffer) หรือ floor 0.05 ETH อันที่สูงกว่า — ตัวเลขประมาณการแสดงใน checklist ก่อนกด
+   - **แนะนำเติม ≥ 0.1 ETH**: 0.098 ETH พอเมื่อ gas price ≤ ~4.29 gwei — Sepolia ปกติ (0.1–2 gwei) พอ ช่วง spike ไม่พอ
    - faucet ที่ใช้ได้: [Google Cloud Web3 faucet](https://cloud.google.com/application/web3-faucet/ethereum/sepolia) (ต้อง login Google, จำกัดจำนวน/วัน), [Alchemy Sepolia faucet](https://www.alchemy.com/faucets/ethereum-sepolia) (ต้องมี Alchemy account), [sepolia-faucet.pk910.de PoW faucet](https://sepolia-faucet.pk910.de) (ขุดรอรับ ไม่ต้องมี account)
 3. **ที่อยู่กรรมการ 3 คน** — constructor ของ PetChain คือ `constructor(address[3] _committee)`: ห้ามเป็นศูนย์ ห้ามซ้ำ และ **แก้ทีหลังต้องผ่าน governance** ทั้งระบบ ผู้ deploy ได้ `DEFAULT_ADMIN_ROLE` + `ADMIN_ROLE` อัตโนมัติ
 
@@ -48,7 +51,7 @@ node scripts/build-artifact.mjs
 |---|---|---|
 | การลงนาม | MetaMask popup (ผู้ใช้กดยืนยันเอง) | `DEPLOYER_PRIVATE_KEY` จาก env |
 | private key | ไม่มีในระบบเลย | อ่านจาก env เท่านั้น script ไม่ print/log |
-| เงื่อนไข | browser + extension + ETH ≥ 0.001 (UI เกณฑ์ขั้นต่ำ) | node + RPC, มี `--dry-run` ที่ไม่ต้องมี key |
+| เงื่อนไข | browser + extension + ETH ผ่านเกณฑ์ (estimate จาก RPC หรือ floor 0.05 ETH) | node + RPC, มี `--dry-run` ที่ไม่ต้องมี key |
 | ที่อยู่ผลลัพธ์ | แสดงบนหน้า + ปุ่มคัดลอก + Etherscan | เขียน `deployments/sepolia.json` (manifest กลาง) |
 | เหมาะกับ | deploy ครั้งแรก/demo แบบไม่จัดการ key | automation/CI และ deployment ที่ต้องการ manifest ไฟล์ |
 
@@ -60,10 +63,10 @@ node scripts/build-artifact.mjs
 - ถ้า API ยังล่ม/ยังไม่ตั้ง `VITE_API_URL`: แสดง **"เชื่อม wallet แล้ว (ยังไม่ได้ยืนยันกับเซิร์ฟเวอร์)"** พร้อมเหตุผล — ห้ามปลอมสถานะ login (pattern เดียวกับ `docs/owner-public-integration.md`: `/auth/*` ของ kanakarn ยัง 501 อยู่)
 - เปลี่ยน account/เครือข่ายกลางทาง → การ์ด reset กลับต้น (ผ่าน `watchWallet` ของ adapter แบบเดียวกับ OwnerApp)
 
-## ผลทดสอบจริง (2026-11-30)
+## ผลทดสอบจริง (2026-11-30, หลังแก้ cryptoz-review)
 
-- `npm test` (web) — node --test **51 tests, 51 pass, 0 fail** (เดิม 31 + deploy-core 20 ใหม่: artifact validation, committee format/ซ้ำ/ครบ, encodeDeploy + decode tail 96 bytes ตรง, CREATE address จาก from+nonce, state machine รวม state `validate-committee`, checkBalance, artifact ตรง source hash)
-- `npm run build` — vite build ผ่าน, `DeployPage-*.js` 67.18 kB (lazy, มี artifact), smoke-dist **PASS ทั้งหมด 8 รายการ** (เพิ่ม 2: bytecode ของ artifact.json อยู่ใน bundle, โค้ดหน้า /deploy อยู่ใน bundle)
+- `npm test` (web) — node --test **56 tests, 56 pass, 0 fail** (เดิม 31 + deploy-core 25 ใหม่: artifact validation, committee format/ซ้ำ/ครบ, encodeDeploy + decode tail 96 bytes ตรง, CREATE address จาก from+nonce, state machine รวม state `validate-committee`, checkBalance กับเกณฑ์ requiredWei, estimateRequiredWei ตัวเลข gas จริง 22,823,974 units, artifact ตรง source hash)
+- `npm run build` — vite build ผ่าน, `DeployPage-*.js` 68.53 kB (lazy, มี artifact), smoke-dist **PASS ทั้งหมด 8 รายการ** (เพิ่ม 2: bytecode ของ artifact.json อยู่ใน bundle, โค้ดหน้า /deploy อยู่ใน bundle)
 - Playwright E2E — **ข้าม**: ไม่มี browser binaries ในเครื่อง build (เหตุผลเดียวกับ `docs/owner-public-integration.md` §ผลทดสอบ)
 - ธุรกรรมจริงบน Sepolia — **ยังไม่ได้รัน** (ต้องใช้ wallet จริง + ETH จริง อยู่นอกขอบเขต CI) — flow ที่เหนือขั้น "กดยืนยันใน popup" ผ่านการทดสอบด้วย logic test เท่านั้น
 
