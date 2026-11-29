@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BrowserProvider, formatEther, formatUnits } from 'ethers';
 import { connect, etherscanAddressUrl, etherscanTxUrl, mapWalletError, SEPOLIA_CHAIN_ID, watchWallet } from '../shared/wallet';
 import { shortAddress } from '../shared/registry-format';
+import { MetaMaskFox, WarningIcon } from '../shared/icons';
 import { MIN_DEPLOY_ETH, estimateRequiredWei, canDeployTransition, buildDeployData, checkBalance, resolveContractAddress, validateArtifact, validateCommittee } from './deploy-core';
 import artifact from './artifact.json';
 
@@ -42,7 +43,7 @@ export function DeployPage() {
 
   const committeeCheck = useMemo(() => validateCommittee(committee), [committee]);
   const [estimate, setEstimate] = useState(null); // {requiredWei, gasUnits, maxFeeGwei} | {requiredWei:null, error}
-  // เกณฑ์จริง = floor (MIN_DEPLOY_WEI) กับค่าประมาณการจาก RPC อันที่สูงกว่า (cryptoz-review 🟠)
+  // เกณฑ์จริง = floor (MIN_DEPLOY_WEI) กับค่าประมาณการจาก RPC อันที่สูงกว่า (cryptoz-review ข้อ 1)
   const gateWei = estimate?.requiredWei && estimate.requiredWei > MIN_DEPLOY_WEI ? estimate.requiredWei : MIN_DEPLOY_WEI;
   const balanceCheck = checkBalance(wallet.balance, gateWei);
   const walletReady = Boolean(wallet.account) && balanceCheck.ok;
@@ -138,7 +139,7 @@ export function DeployPage() {
     setCopied(false);
     // failed → กดใหม่ได้ โดยเดินกลับผ่าน ready ตามตาราง transition
     transition('ready');
-    // cryptoz-review 🟡: transition ล้มเหลว (state ไม่อนุญาต) = หยุดทันที ไม่ไปต่อ
+    // cryptoz-review (เสริม): transition ล้มเหลว (state ไม่อนุญาต) = หยุดทันที ไม่ไปต่อ
     if (!transition('validate-committee')) return;
     let data;
     try {
@@ -197,8 +198,8 @@ export function DeployPage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
-      <p className="inline-flex items-center rounded-full border border-[#e7cbc2] bg-[#fdf1ed] px-3 py-1 text-xs font-medium text-[#9a4e37]">
-        ⚠️ สำหรับผู้ดูแลระบบ — หน้านี้ deploy Contract จริงขึ้น Sepolia และใช้ gas ของ wallet คุณ
+      <p className="inline-flex items-center gap-1.5 rounded-full border border-[#e7cbc2] bg-[#fdf1ed] px-3 py-1 text-xs font-medium text-[#9a4e37]">
+        <WarningIcon /> สำหรับผู้ดูแลระบบ — หน้านี้ deploy Contract จริงขึ้น Sepolia และใช้ gas ของ wallet คุณ
       </p>
       <h1 className="mt-3 text-[32px] font-medium leading-tight">Deploy PetChain ด้วย MetaMask</h1>
       <p className="mt-2 max-w-[65ch] text-muted">
@@ -232,7 +233,13 @@ export function DeployPage() {
             onClick={handleConnect}
             disabled={busy}
           >
-            {phase === 'connecting' ? 'กำลังเชื่อมต่อ…' : '🦊 เชื่อม MetaMask'}
+            {phase === 'connecting' ? (
+              'กำลังเชื่อมต่อ…'
+            ) : (
+              <>
+                <MetaMaskFox /> เชื่อม MetaMask
+              </>
+            )}
           </button>
         )}
       </section>

@@ -4,6 +4,7 @@ import { VerifyPage } from './features/public/VerifyPage';
 import { OwnerApp } from './features/owner/OwnerApp';
 import { Dashboard, DisputesPage, PetDetailPage, RegisterPetPage } from './features/owner/OwnerPages';
 import { WalletConnectCard } from './features/shared/WalletConnectCard';
+import { PawIcon } from './features/shared/icons';
 
 // Vet/Admin workspace ของ rattanapon — mount ที่ route ของทีมตาม handoff
 // (docs/vet-admin-integration.md) โดยไม่แก้ module boundary เดิม
@@ -32,8 +33,8 @@ function AppShell() {
       </a>
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <Link to="/" className="text-2xl font-semibold text-ink no-underline">
-            🐾 PetChain
+          <Link to="/" className="inline-flex items-center gap-2 text-2xl font-semibold text-ink no-underline">
+            <PawIcon /> PetChain
           </Link>
           <nav aria-label="เมนูหลัก" className="flex flex-wrap gap-1">
             {navItems.map(([to, label, end]) => (
