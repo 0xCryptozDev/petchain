@@ -226,3 +226,48 @@ test('EDGE-E1 (พบเอง) — dispute ซ้อน 2 เรื่อง: r
     name: 'InvalidStatus',
   });
 });
+
+test('EDGE-E1b — dispute ซ้อน 2 เรื่อง: resolve เรื่องแรกด้วย ChangeHolder ยังคง lock ขณะเรื่องสอง frozen (จบด้วย stuck-Disputed ตาม decision)', async (t) => {
+  const h = await setupPetChain();
+  const petId = await seedFullyVerifiedPet(h, { chipText: 'CHIP-E1B' });
+
+  // d1 โดย ownerB, d2 โดย stranger — รับเรื่องทั้งคู่ (ownership → Disputed)
+  await h.pc.write(h.byLabel.ownerB.address, 'openDispute', [petId, b32('evd-1b')]);
+  await h.pc.write(h.byLabel.REVIEWER.address, 'reviewDispute', [1n, true]); // prevOwnership(d1) = Verified
+  await h.pc.write(h.byLabel.stranger.address, 'openDispute', [petId, b32('evd-2b')]);
+  await h.pc.write(h.byLabel.REVIEWER.address, 'reviewDispute', [2n, true]); // prevOwnership(d2) = Disputed
+
+  // resolve d1 = ChangeHolder → holder เปลี่ยนตามคำตัดสิน
+  const prop = await h.pc.write(h.byLabel.C1.address, 'proposeResolution', [1n, 1n, b32('reason-e1b')]);
+  if (!prop.ok) throw new Error(`proposeResolution reverted: ${revertText(prop)}`);
+  const pid = prop.value;
+  await h.pc.write(h.byLabel.C1.address, 'approveResolution', [pid]);
+  await h.pc.write(h.byLabel.C2.address, 'approveResolution', [pid]);
+
+  const pet = await h.pc.read(h.byLabel.stranger.address, 'getPet', [petId]);
+  assert.equal(pet.value[0], h.byLabel.ownerB.address, 'holder เปลี่ยนตามคำตัดสิน (claimant ของ d1)');
+  assert.equal(pet.value[2], 2, 'ownership ยัง = Disputed ขณะ d2 ยัง UnderReview');
+
+  // ขณะ d2 frozen ค้าง การโอนต้องยัง revert
+  await expectRevert(t, h, 'ownerB', 'requestTransfer', [petId, h.byLabel.stranger.address, h.chain.ts + HOUR], {
+    name: 'InvalidStatus',
+  });
+
+  // resolve d2 = RejectClaim
+  const prop2 = await h.pc.write(h.byLabel.C1.address, 'proposeResolution', [2n, 0n, b32('reason-e1b2')]);
+  if (!prop2.ok) throw new Error(`proposeResolution(d2) reverted: ${revertText(prop2)}`);
+  const pid2 = prop2.value;
+  await h.pc.write(h.byLabel.C2.address, 'approveResolution', [pid2]);
+  await h.pc.write(h.byLabel.C3.address, 'approveResolution', [pid2]);
+
+  const pet2 = await h.pc.read(h.byLabel.stranger.address, 'getPet', [petId]);
+  // ⚠️ stuck-Disputed (ข้อจำกัดที่ทีมบันทึก decision ไว้ — ไม่ถือเป็น bug ตอนนี้):
+  // prevOwnership ของ d2 ถูกจดขณะ d1 ยัง UnderReview (ค่า = Disputed) RejectClaim จึงคืนค่า Disputed
+  // ทะเบียนจะค้าง Disputed แม้ทุก dispute ถูก resolve แล้ว — ต้องปลดด้วยกระบวนการอื่นต่อไป
+  assert.equal(pet2.value[2], 2, 'stuck-Disputed: ownership ค้าง Disputed (ข้อจำกัดตาม decision ของทีม)');
+  assert.equal(pet2.value[0], h.byLabel.ownerB.address, 'holder คงตามคำตัดสิน ChangeHolder ของ d1');
+
+  const d2 = await h.pc.read(h.byLabel.stranger.address, 'getDispute', [2n]);
+  assert.equal(d2.value[2], 3, 'd2 สถานะ Resolved แล้ว');
+  assert.equal(d2.value[3], false, 'd2 ไม่ frozen แล้ว');
+});

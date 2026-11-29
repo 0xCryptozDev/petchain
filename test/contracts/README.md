@@ -48,8 +48,14 @@ node --test suspension.test.mjs  # T23
 | `suspension.test.mjs` | T23 ระงับ/ปลดระงับทะเบียน |
 | `harness/smoke.mjs` | สคริปต์ sanity check ของ harness (ไม่ใช่ test) |
 
-## ผลล่าสุด (ผ่าน T01–T24 ครบ)
+## ผลล่าสุด
 
-ดูรายงานสรุปใน conversation ของ QA — เคสที่ fail ตอนนี้มีเพียง `EDGE-E1`
-ซึ่งเป็น **finding ของ contract** (ข้อพิพาทซ้อน 2 เรื่อง → resolve เรื่องแรกด้วย RejectClaim
-ปลด ownership ทั้งที่อีกเรื่องยัง UnderReview/frozen อยู่) — เคยตั้งใจปล่อย fail ไว้จนกว่าจะแก้ contract
+`30 tests, 30 pass, 0 fail` (T01–T24 + เคสย่อย T11b/T12b/T21b/T23b + EDGE-E1/EDGE-E1b)
+
+- **EDGE-E1** — dispute ซ้อน 2 เรื่อง resolve เรื่องแรกต้องไม่ปลด ownership: เคย fail พบ bug
+  ใน `_executeResolution` และแก้แล้วใน commit `a9599cf` (เพิ่ม guard `_hasActiveDispute`)
+- **EDGE-E1b** — พฤติกรรม ChangeHolder ขณะอีกเรื่อง frozen: holder เปลี่ยนตามคำตัดสิน,
+  ownership คง Disputed, โอนยัง revert จนกว่าเรื่องสองจะ resolve
+  (จบด้วย stuck-Disputed เมื่อ prevOwnership ถูกจดขณะอีกเรื่องค้าง — เป็น **ข้อจำกัดที่ทีม
+  บันทึก decision ไว้** ไม่ใช่ bug; ดู comment ในเคส)
+- **T08** — เอกสาร testplan ถูกแก้ให้ตรงพฤติกรรมจริง (revert + สถานะคง Pending, ไม่มีการเขียน Expired)

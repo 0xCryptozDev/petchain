@@ -8,7 +8,8 @@ import "@openzeppelin/contracts/access/AccessControl.sol";
  * @notice ทะเบียนตัวตนและการถือทะเบียนสัตว์เลี้ยงบน Sepolia (ต้นแบบนักศึกษา)
  *         เก็บเฉพาะ digest และรหัสอ้างอิง — ห้ามเก็บเลขชิปดิบหรือข้อมูลส่วนตัวบน Chain
  *         สเปกฉบับเต็ม: Project.md §4–§9
- *         ⚠️ ยังไม่ผ่านการ compile/test จริง — ต้อง compile และทดสอบบน Remix VM ก่อน deploy
+ *         ทดสอบด้วย automated harness ที่ test/contracts/ (ครอบ T01–T24 จาก remix-testplan.md
+ *         + edge cases) — รันด้วย `npm test` ใน test/contracts/ (solc-js + local pure-JS EVM)
  */
 contract PetChain is AccessControl {
     // ---------- Roles ----------

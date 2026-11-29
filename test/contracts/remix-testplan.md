@@ -20,7 +20,7 @@
 | T05 | โอนโดยไม่ใช่เจ้าของ | OwnerB `requestTransfer(petA, …)` | revert `NotHolder` |
 | T06 | โอนสองฝ่ายสำเร็จ | OwnerA request → OwnerB accept | holder เปลี่ยน, cardVersion +1, event TransferAccepted |
 | T07 | คนอื่นมารับโอน | Account อื่น `acceptTransfer` | revert `not designated recipient` |
-| T08 | โอนหมดอายุ | request expiry ในอดีต / รอหมดอายุแล้ว accept | revert `InvalidStatus`; สถานะ Expired |
+| T08 | โอนหมดอายุ | request expiry ในอดีต / รอหมดอายุแล้ว accept | revert `InvalidStatus`; สถานะบน chain คง `Pending` (tx rollback ทั้งหมด — ไม่มีการเขียน `Expired` ลง storage; client ตีความหมดอายุจาก `expiry` เทียบ `block.timestamp` เอง ดู comment ใน `acceptTransfer`) **[อัปเดต 2026-11-30 จากผล harness: เดิมเอกสารระบุ "สถานะ Expired" ซึ่งไม่ตรงพฤติกรรมจริง]** |
 | T09 | แจ้งหายแล้วโอน | reportMissing → requestTransfer | revert `pet missing`; คำขอเดิมถูกยกเลิก (getTransfer = Cancelled) |
 | T10 | reportFound โดยคนอื่น | Account ธรรมดา `reportFound` | revert `not holder or vet` (Vet ทำได้ ✓) |
 | T11 | ข้อพิพาทไม่ freeze ทันที | OwnerB `openDispute` | สถานะ Submitted, frozen = false |
