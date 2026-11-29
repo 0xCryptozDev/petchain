@@ -100,12 +100,23 @@ module.exports = function authRoutes(ctx) {
       throw new AppError(401, 'invalid_signature', 'signer does not match message address');
     }
 
-    // 3) mark used + สร้าง session — role จาก DB (upsert บัญชีใหม่เป็น OWNER)
-    await db.authNonce.update({ where: { id: record.id }, data: { usedAt: new Date() } });
+    // 3) เช็คสถานะบัญชีก่อน burn nonce — บัญชีถูกระงับต้องไม่เสีย nonce
     const user = await ensureUser(db, recovered);
     if (user.status !== 'active') throw new AppError(403, 'account_suspended', 'account is not active');
 
-    const { token, csrfToken, expiresAt } = await createSession({ db, user, address: recovered, ttlHours: config.sessionTtlHours });
+    // 4) burn nonce แบบ atomic (กัน TOCTOU: verify พร้อมกัน 2 ครั้งได้ session คนละอัน)
+    //    + สร้าง session ใน transaction เดียวกัน — role จาก DB เสมอ
+    const sessionData = await db.$transaction(async (tx) => {
+      const burned = await tx.authNonce.updateMany({
+        where: { id: record.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      if (burned.count !== 1) {
+        throw new AppError(401, 'nonce_replayed', 'nonce already used');
+      }
+      return createSession({ db: tx, user, address: recovered, ttlHours: config.sessionTtlHours });
+    });
+    const { token, csrfToken, expiresAt } = sessionData;
     res.setHeader('Set-Cookie', sessionCookieHeader(token, { ttlHours: config.sessionTtlHours, secure: config.cookieSecure }));
     res.json({ csrfToken, walletAddress: recovered, role: user.role, expiresAt: expiresAt.toISOString() });
   }));

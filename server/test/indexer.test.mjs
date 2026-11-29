@@ -140,6 +140,40 @@ test('indexer: sync() respects confirmations + state + reorg window', async () =
   assert.equal(total.length, 2);
 });
 
+test('indexer: concurrent storeLogs on the same event does not throw and inserts once', async () => {
+  const { db } = await getApp();
+  const log = makeLog({ tx: '0x' + 'ff'.repeat(32), blockNumber: 91, blockHash: '0x' + 'e0'.repeat(32), index: 1, petId: 11 });
+  const provider = makeMockProvider({ blocks: { 91: { hash: '0x' + 'e0'.repeat(32) } }, logs: [log], head: 100 });
+  const indexer = await makeIndexer(provider);
+  const decoded = [indexer.decodeLog(log)];
+  // sync พร้อมกัน 2 ครั้ง — ต้องไม่ throw (check-then-insert race ชน unique → นับเป็น kept)
+  const [r1, r2] = await Promise.all([indexer.storeLogs(decoded), indexer.storeLogs(decoded)]);
+  const totalInserted = r1.inserted + r2.inserted;
+  const totalKept = r1.kept + r2.kept;
+  assert.equal(totalInserted, 1, 'inserted exactly once across concurrent calls');
+  assert.equal(totalKept, 1, 'the loser counts as kept');
+  const rows = await db.chainEvent.findMany({ where: { txHash: log.transactionHash } });
+  assert.equal(rows.length, 1);
+});
+
+test('indexer: syncTx wipe does not delete freshly inserted events (selective wipe)', async () => {
+  const { db } = await getApp();
+  const hash = '0x' + 'e1'.repeat(32);
+  const tx = '0x' + 'ab12'.repeat(16);
+  const log = makeLog({ tx, blockNumber: 92, blockHash: hash, index: 0, petId: 12 });
+  const provider = makeMockProvider({ blocks: { 92: { hash } }, logs: [log], head: 100 });
+  const indexer = await makeIndexer(provider);
+  const result = await indexer.syncTx(tx);
+  assert.equal(result.inserted, 1);
+  // sync ซ้ำอีกหลายรอบ — wipe ต้องไม่ลบ row ที่ blockHash ตรงปัจจุบัน
+  for (let i = 0; i < 3; i++) {
+    await indexer.syncTx(tx);
+  }
+  const rows = await db.chainEvent.findMany({ where: { txHash: tx } });
+  assert.equal(rows.length, 1, 'event survives repeated syncTx');
+  assert.equal(rows[0].blockHash, hash);
+});
+
 test('indexer: rejects invalid contract address', () => {
   assert.throws(() => new EventIndexer({ db: {}, provider: {}, chainId: 1, contractAddress: 'not-hex' }));
 });

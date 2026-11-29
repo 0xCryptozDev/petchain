@@ -60,7 +60,9 @@ function createApp(overrides = {}) {
     origin: config.corsOrigin || true, // dev: reflect origin; production: ตั้ง CORS_ORIGIN จำเพาะ
     credentials: true,
   }));
-  app.use(express.json({ limit: '2mb' }));
+  // evidence อนุญาต 10MB (lib/evidence-store.js MAX_BYTES) — base64 บวม ~1.37x + JSON envelope
+  // จึงตั้ง body limit ให้พอกับไฟล์เต็มขนาด ไม่ให้ express ตัดก่อน validator
+  app.use(express.json({ limit: '16mb' }));
   // db/config ให้ middleware ทุกตัวเข้าถึงผ่าน req
   app.use((req, _res, next) => {
     req.db = db;

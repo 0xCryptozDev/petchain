@@ -74,6 +74,7 @@ class EventIndexer {
   /**
    * บันทึก event ชุดเดียวแบบ idempotent + ตรวจ reorg ระดับ log
    * คืน { inserted, kept, replaced }
+   * ชน unique (เช่น sync พร้อมกัน 2 request) → นับเป็น kept ไม่ throw
    */
   async storeLogs(decodedLogs) {
     let inserted = 0;
@@ -85,8 +86,17 @@ class EventIndexer {
         where: { chainId_txHash_logIndex: { chainId: this.chainId, txHash: ev.txHash, logIndex: ev.logIndex } },
       });
       if (!existing) {
-        await this.db.chainEvent.create({ data: { chainId: this.chainId, ...ev } });
-        inserted += 1;
+        try {
+          await this.db.chainEvent.create({ data: { chainId: this.chainId, ...ev } });
+          inserted += 1;
+        } catch (err) {
+          // race: อีก request insert ก่อนหน้า — นับเป็น kept (idempotent) ไม่ใช่ 500
+          if (err && err.code === 'P2002') {
+            kept += 1;
+          } else {
+            throw err;
+          }
+        }
       } else if (existing.blockHash !== ev.blockHash || existing.blockNumber !== BigInt(ev.blockNumber)) {
         // reorg — tx เดิมถูกแทนที่/ย้าย block
         await this.db.chainEvent.update({
@@ -103,8 +113,8 @@ class EventIndexer {
 
   /**
    * Reorg guard: เทียบ blockHash ที่เคยบันทึกกับ blockHash ปัจจุบันของ block height เดียวกัน
-   * ถ้าไม่ตรง → ลบ event ของ block นั้น (ทั้ง block เก่าหายไปจาก chain)
-   * คืนจำนวน block ที่ถูก wipe
+   * ถ้าไม่ตรง → ลบเฉพาะ row ที่ blockHash เก่า (ไม่แตะ row ที่ blockHash ตรงปัจจุบันแล้ว)
+   * คืนจำนวน row ที่ถูก wipe
    */
   async wipeStaleBlocks(fromBlock, toBlock) {
     const events = await this.db.chainEvent.findMany({
@@ -117,8 +127,10 @@ class EventIndexer {
       const block = await this.provider.getBlock(Number(blockNumber));
       const currentHash = block ? String(block.hash).toLowerCase() : null;
       if (!currentHash || currentHash !== String(blockHash).toLowerCase()) {
-        await this.db.chainEvent.deleteMany({ where: { chainId: this.chainId, blockNumber } });
-        wiped += 1;
+        const result = await this.db.chainEvent.deleteMany({
+          where: { chainId: this.chainId, blockNumber, blockHash: { not: currentHash ?? '' } },
+        });
+        wiped += result.count;
       }
     }
     return wiped;
@@ -143,13 +155,16 @@ class EventIndexer {
   async syncTx(txHash) {
     const receipt = await this.provider.getTransactionReceipt(txHash);
     if (!receipt) return null;
+    // reorg guard ก่อน insert เสมอ — wipe ลบเฉพาะ row ที่ blockHash ไม่ตรงปัจจุบัน
+    if (receipt.blockNumber) {
+      await this.wipeStaleBlocks(Number(receipt.blockNumber), Number(receipt.blockNumber));
+    }
     const decoded = (receipt.logs || [])
       .filter((log) => log.address && log.address.toLowerCase() === this.contractAddress.toLowerCase())
       .map((log) => this.decodeLog(log))
       .filter(Boolean);
     const stats = await this.storeLogs(decoded);
     if (receipt.blockNumber) {
-      await this.wipeStaleBlocks(Number(receipt.blockNumber), Number(receipt.blockNumber));
       const state = await this.getState();
       const blockNumber = BigInt(receipt.blockNumber);
       if (!state || blockNumber > state.lastSyncedBlock) {

@@ -69,6 +69,11 @@ test('disputes: attach evidence to dispute; admin screen accepts/rejects once', 
   assert.equal(ev.status, 201);
   assert.match(ev.body.evidence.digest, /^0x[0-9a-f]{64}$/);
 
+  // claimant ไม่ใช่เจ้าของสัตว์ — แต่ต้องอ่านหลักฐานที่ตัวเองอัปโหลดได้ (ไม่ 403)
+  const claimantRead = await fetch(`${baseUrl}/evidence/${ev.body.evidence.id}`, { headers: { cookie: claimant.headers.cookie } });
+  assert.equal(claimantRead.status, 200);
+  assert.equal(claimantRead.headers.get('cache-control'), 'private, no-store');
+
   const strangerEv = await api(baseUrl, await login(baseUrl, 'OWNER'), 'POST', `/disputes/${id}/evidence`, {
     fileBase64: fakePdfBytes('intrude'), mimeType: 'application/pdf',
   });

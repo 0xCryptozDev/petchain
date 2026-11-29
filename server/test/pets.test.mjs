@@ -105,4 +105,17 @@ test('pets: evidence upload computes digest + nonce; access authorized only', as
     mimeType: 'application/x-msdownload',
   });
   assert.equal(bad.status, 422);
+
+  // ชื่อไฟล์ไทย/quote ต้องไม่ทำ Content-Disposition throw (RFC 5987 filename*)
+  const thaiName = 'หลักฐานรับเลี้ยง "ฉบับจริง" 1.pdf';
+  const th = await api(baseUrl, a, 'POST', `/pets/${petId}/evidence`, {
+    type: 'ADOPTION', fileBase64: fakePdfBytes('ไทย'), mimeType: 'application/pdf', fileName: thaiName,
+  });
+  assert.equal(th.status, 201);
+  const thRead = await fetch(`${baseUrl}/evidence/${th.body.evidence.id}`, { headers: { cookie: a.headers.cookie } });
+  assert.equal(thRead.status, 200);
+  const disposition = thRead.headers.get('content-disposition');
+  assert.ok(disposition.includes("filename*=UTF-8''"), 'must include RFC 5987 filename*');
+  assert.ok(disposition.includes(encodeURIComponent(thaiName)), 'original Thai name preserved in filename*');
+  assert.ok(!/[^\x20-\x7E]/.test(disposition.match(/filename="([^"]*)"/)?.[1] ?? ''), 'ASCII fallback contains no non-ASCII');
 });

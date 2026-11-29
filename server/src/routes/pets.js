@@ -170,13 +170,20 @@ module.exports = function petRoutes(ctx) {
     const evidence = await db.evidence.findUnique({ where: { id: req.params.id }, include: { pet: { select: { ownerId: true } } } });
     if (!evidence) throw new AppError(404, 'not_found', 'evidence not found');
     const isOwner = evidence.pet.ownerId === req.auth.userId;
+    const isUploader = evidence.uploaderId === req.auth.userId; // ผู้อัปโหลด (เช่น claimant ของข้อพิพาท) อ่านไฟล์ตัวเองได้
     const isPrivileged = PRIVILEGED.includes(req.auth.role);
-    if (!isOwner && !isPrivileged) throw new AppError(403, 'forbidden', 'not allowed to access this evidence');
+    if (!isOwner && !isUploader && !isPrivileged) throw new AppError(403, 'forbidden', 'not allowed to access this evidence');
     const bytes = readEvidence(config.storageDir, evidence.storageKey);
     res.setHeader('Content-Type', mimeForType(evidence.storageKey));
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Disposition', `inline; filename="${evidence.fileName || evidence.id}"`);
+    // RFC 6266/5987: filename เป็น ASCII-safe fallback, ชื่อจริง (รวมไทย) อยู่ใน filename*
+    const displayName = evidence.fileName || evidence.id;
+    const asciiFallback = displayName.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(displayName)}`
+    );
     res.send(bytes);
   }));
 

@@ -111,6 +111,68 @@ test('auth: tampered message rejected; wrong signer rejected', async () => {
   assert.ok(!message2.includes(nonce + 'x'));
 });
 
+test('auth: concurrent verify with same nonce yields exactly one session (TOCTOU safe)', async () => {
+  const { baseUrl } = await getApp();
+  const wallet = ethers.Wallet.createRandom();
+  const address = ethers.getAddress(wallet.address);
+  const nres = await fetch(`${baseUrl}/auth/nonce`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ address }),
+  });
+  const { message } = await nres.json();
+  const signature = await wallet.signMessage(message);
+  // ยิง verify พร้อมกัน 2 request ด้วย nonce เดียว
+  const results = await Promise.all(
+    [1, 2].map(() =>
+      fetch(`${baseUrl}/auth/verify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message, signature }),
+      }).then(async (r) => ({ status: r.status, body: await r.json() }))
+    )
+  );
+  const ok = results.filter((r) => r.status === 200);
+  const replayed = results.filter((r) => r.status === 401 && r.body.error === 'nonce_replayed');
+  assert.equal(ok.length, 1, 'exactly one verify succeeds');
+  assert.ok(replayed.length >= 1, 'the other gets nonce_replayed');
+  // DB ต้องมี session จาก nonce นี้เพียงอันเดียว (มาจาก login อื่นด้วย จึงนับจาก address นี้)
+  const { db } = await getApp();
+  const user = await db.user.findUnique({ where: { walletAddress: address } });
+  const sessions = await db.session.findMany({ where: { userId: user.id } });
+  assert.equal(sessions.length, 1, 'only one session created from the single nonce');
+});
+
+test('auth: suspended account cannot burn nonce to get session', async () => {
+  const { baseUrl, db } = await getApp();
+  const wallet = ethers.Wallet.createRandom();
+  const address = ethers.getAddress(wallet.address);
+  await db.user.create({ data: { walletAddress: address, role: 'OWNER', status: 'suspended' } });
+  const nres = await fetch(`${baseUrl}/auth/nonce`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ address }),
+  });
+  const { message } = await nres.json();
+  const signature = await wallet.signMessage(message);
+  const res = await fetch(`${baseUrl}/auth/verify`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ message, signature }),
+  });
+  assert.equal(res.status, 403);
+  const body = await res.json();
+  assert.equal(body.error, 'account_suspended');
+  // nonce ต้องยังไม่ถูก burn — หลัง activate แล้ว verify ซ้ำด้วย nonce เดิมต้องได้
+  await db.user.update({ where: { walletAddress: address }, data: { status: 'active' } });
+  const res2 = await fetch(`${baseUrl}/auth/verify`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ message, signature }),
+  });
+  assert.equal(res2.status, 200, 'nonce must not be burned on suspended login');
+});
+
 test('auth: protected endpoint without session returns 401; csrf violation returns 403', async () => {
   const { baseUrl } = await getApp();
   let res = await fetch(`${baseUrl}/pets/me`);
