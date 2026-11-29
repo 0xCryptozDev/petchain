@@ -71,7 +71,7 @@ export function SettingsPage() {
     <div className="mx-auto w-full max-w-2xl">
       <h1 className="text-[32px] font-medium leading-tight">ตั้งค่าระบบ</h1>
       <p className="mt-3 max-w-[65ch] text-muted">
-        Contract Address ได้จากการ deploy เอง (Remix หรือหน้า Deploy) ให้คัดลอกมาวางที่นี่
+        Contract Address ได้จากการ deploy เอง (Remix IDE หรือ script deploy) ให้คัดลอกมาวางที่นี่
         ระบบจะจำค่านี้ไว้ในเบราว์เซอร์นี้และใช้กับทุก feature ทันที โดยไม่เก็บ address ไว้ในโค้ด
       </p>
 

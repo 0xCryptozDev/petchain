@@ -13,5 +13,9 @@
 ส่วนรัตนพลเพิ่มเติม: `vet-admin-integration.md` (proposed API contract),
 `test-matrix.md`, `demo-checklist.md` และ `rattanapon-plan.md`
 
+> หมายเหตุ: การ deploy Contract ทำผ่าน **Remix IDE** หรือ CLI script
+> `scripts/deploy-sepolia.mjs` (เอกสารเดิม `deploy-ui.md` ของหน้า /deploy ถูกถอดออกแล้ว)
+> แล้วนำ Contract Address มาวางที่หน้า **/settings ("ตั้งค่าระบบ")** บนเว็บ
+
 สเปกต้นทางอยู่ที่ root: [Project.md](../Project.md), [Team.md](../Team.md)
 เขียนจากโค้ดและ artifact จริงเท่านั้น — ห้ามอ้าง deployment ก่อน deploy จริง

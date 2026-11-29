@@ -20,17 +20,11 @@ const AdminWorkspace = lazy(() =>
   import('./features/admin/Workspace').then((m) => ({ default: m.Workspace })),
 );
 
-// Deploy UI ของ norawat (docs/deploy-ui.md) — lazy เหมือน admin เพราะ artifact.json ใหญ่
-const DeployPage = lazy(() =>
-  import('./features/deploy/DeployPage').then((m) => ({ default: m.DeployPage })),
-);
-
 const navItems = [
   ['/', 'หน้าแรก', true],
   ['/verify', 'ตรวจบัตร', false],
   ['/owner', 'ทะเบียนของฉัน', false],
   ['/admin', 'ศูนย์ตรวจรับรอง', false],
-  ['/deploy', 'Deploy (ผู้ดูแล)', false],
   ['/settings', 'ตั้งค่าระบบ', false],
 ];
 
@@ -305,15 +299,6 @@ export default function App() {
           <Route path="disputes" element={<DisputesPage />} />
         </Route>
         <Route path="*" element={<NotFound />} />
-        {/* Deploy UI — lazy mount, artifact.json อยู่ใน chunk ของตัวเอง */}
-        <Route
-          path="deploy"
-          element={
-            <Suspense fallback={<LoadingScreen />}>
-              <DeployPage />
-            </Suspense>
-          }
-        />
       </Route>
       {/* Vet/Admin workspace เต็มหน้าจอ — มี chrome/sidebar ของตัวเอง */}
       <Route

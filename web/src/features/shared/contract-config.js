@@ -19,7 +19,7 @@ export function validateContractAddress(value) {
   if (!input)
     return {
       ok: false,
-      message: 'กรุณาวาง Contract Address ก่อน (ค่าที่ได้จากการ deploy ใน Remix หรือหน้า Deploy)',
+      message: 'กรุณาวาง Contract Address ก่อน (ค่าที่ได้จากการ deploy ใน Remix IDE หรือ script deploy)',
     };
   if (!/^0x[0-9a-fA-F]{40}$/.test(input))
     return {
