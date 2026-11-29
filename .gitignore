@@ -40,3 +40,7 @@ Thumbs.db
 # หลักฐานจริงของผู้ใช้ (ห้ามเข้า Git ตาม spec §5)
 evidence/
 uploads/
+
+# local demo/test databases (sqlite)
+*.db
+*.db-journal
