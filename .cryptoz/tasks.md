@@ -20,7 +20,10 @@
 - [x] **หน้า /settings** — paste contract address บนเว็บ (localStorage → env fallback) ทุกหน้าอ่านผ่าน contract-config · รีวิวผ่าน · merge a2b8a72
 - [x] **hotfix MIN_DEPLOY_WEI** — DeployPage import หลุด ทำหน้า /deploy crash · แก้+push 16fb716
 - [x] **UI Polish** — Warm Care ทั้งเว็บ (Home/Owner/Verify) เทียบเท่า admin + skeleton/empty/error states · รีวิวผ่าน+แก้ 2 จุด · merge 32f66ae
-- [ ] **โหมดสาธิต (Demo Mode)** — ทั้งเว็บ: ปุ่มหน้าแรก, banner ทุกหน้า, บัตรตัวอย่าง verify, `?demo=1` backward-compat · 81/81 เทสต์ · 🔍 รีวิวกำลังรัน (branch norawat/demo-mode รวม develop แล้ว 56aa464)
+- [x] **โหมดสาธิต (Demo Mode)** — ทั้งเว็บ: ปุ่มหน้าแรก, banner ทุกหน้า, บัตรตัวอย่าง verify, `?demo=1` backward-compat · รีวิวพบรูรั่ว 4 จุด → แก้แล้ว (6bb4e3e) · **merge → develop f7dedb5** (2026-11-30)
+- [x] **ถอดหน้า /deploy ออก** — ตัดสินใจ deploy ผ่าน Remix IDE/CLI แทน แล้ว paste address ที่ /settings · merge f7b3215 (2026-11-30)
+- [x] **แก้ warning ใน PetChain.sol** — verifyAnimal เพิ่ม zero-check evidenceDigest (แบบเดียวกับ openDispute, ABI ไม่เปลี่ยน) · solc 0.8.28+optimizer200+paris = **0 warnings, bytecode 15,119 bytes** · harness **30/30 ผ่าน**
+- [x] **ลบ comment ออกจาก PetChain.sol** — ตามคำขอผู้ใช้ (เหลือเฉพาะบรรทัด SPDX) · 26,690 → 22,042 ตัวอักษร · harness **30/30 ผ่านซ้ำ**, bytecode 15,119 bytes ไม่เปลี่ยน · rationale เดิมยังอยู่ใน Project.md + remix-testplan (ยังไม่ commit — รอยืนยันใน Remix ของผู้ใช้)
 
 ## ⏳ รอผู้ใช้
 - [ ] **deploy-sepolia** — ⚠️ ต้องใช้ wallet/private key ของผู้ใช้ที่มี Sepolia ETH + ขออนุมิติก่อนทุกครั้ง — อ่านข้อจำกัดก่อน deploy ที่ [decisions/2026-11-30-predeploy-limitations.md](decisions/2026-11-30-predeploy-limitations.md)
