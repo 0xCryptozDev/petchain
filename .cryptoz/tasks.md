@@ -34,4 +34,4 @@
 - Backend: postgres migration จริงครั้งแรก, cron indexer, rate limit, ล้าง nonce/session expired
 - Contract: per-pet dispute counter (O(1)) ก่อนขึ้น mainnet — ดู decision predeploy-limitations
 - Playwright browser E2E (ยังไม่มี browser binaries ในเครื่อง)
-- PR `develop` → `main` เมื่อทีมโอเค (main ยัง behind 6+)
+- ~~PR `develop` → `main` เมื่อทีมโอเค (main ยัง behind 6+)~~ → **เสร็จ 2026-11-30: merge develop→main f562e57, push แล้วทั้ง 2 branch** (รวม deploy Sepolia 0xc6438...d41a + 116 tests + Slide.md/Poster.md)
